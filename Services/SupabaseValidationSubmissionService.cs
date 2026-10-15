@@ -1,0 +1,195 @@
+using System.Net.Http.Headers;
+using System.Net.Http.Json;
+using System.Net;
+using System.Text.Json;
+using Microsoft.Extensions.Options;
+using SupervisorValidation.Models;
+
+namespace SupervisorValidation.Services;
+
+public sealed class SupabaseValidationSubmissionService(HttpClient http, IOptions<SupabaseOptions> options) : IValidationSubmissionService
+{
+    private readonly SupabaseOptions _settings = options.Value;
+
+    public async Task SaveAsync(ValidationSubmission submission, string accessToken, CancellationToken cancellationToken = default)
+    {
+        if (!Uri.TryCreate(_settings.Url, UriKind.Absolute, out var projectUrl) || string.IsNullOrWhiteSpace(_settings.AnonKey))
+            throw new InvalidOperationException("Supabase is not configured. Set Supabase:Url and Supabase:AnonKey in user secrets or environment variables.");
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, new Uri(projectUrl, "/rest/v1/validation_submissions"))
+        {
+            Content = JsonContent.Create(submission)
+        };
+        request.Headers.Add("apikey", _settings.AnonKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        request.Headers.Add("Prefer", "return=minimal");
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public Task<IReadOnlyList<ValidationSubmission>> ListSupervisorSubmissionsAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default) =>
+        ListOwnedAsync<ValidationSubmission>("validation_submissions", userId, accessToken, cancellationToken);
+
+    public Task<ValidationSubmission?> GetSupervisorSubmissionAsync(Guid userId, Guid submissionId, string accessToken, CancellationToken cancellationToken = default) =>
+        GetOwnedAsync<ValidationSubmission>("validation_submissions", userId, submissionId, accessToken, cancellationToken);
+
+    public async Task<bool> UpdateSupervisorSubmissionAsync(ValidationSubmission submission, string accessToken, CancellationToken cancellationToken = default)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["supervisor_name"] = submission.SupervisorName,
+            ["department"] = submission.Department,
+            ["position"] = submission.Position,
+            ["headcount"] = submission.Headcount,
+            ["employee_count"] = submission.EmployeeCount,
+            ["study_date"] = submission.StudyDate,
+            ["form_data"] = submission.FormData
+        };
+        return await ChangeOwnedAsync(HttpMethod.Patch, "validation_submissions", submission.UserId, submission.Id, payload, accessToken, cancellationToken);
+    }
+
+    public Task<bool> DeleteSupervisorSubmissionAsync(Guid userId, Guid submissionId, string accessToken, CancellationToken cancellationToken = default) =>
+        ChangeOwnedAsync(HttpMethod.Delete, "validation_submissions", userId, submissionId, null, accessToken, cancellationToken);
+
+    public Task<IReadOnlyList<EmployeeSubmission>> ListEmployeeSubmissionsAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default) =>
+        ListOwnedAsync<EmployeeSubmission>("employee_submissions", userId, accessToken, cancellationToken);
+
+    public Task<EmployeeSubmission?> GetEmployeeSubmissionAsync(Guid userId, Guid submissionId, string accessToken, CancellationToken cancellationToken = default) =>
+        GetOwnedAsync<EmployeeSubmission>("employee_submissions", userId, submissionId, accessToken, cancellationToken);
+
+    public async Task SaveEmployeeSubmissionAsync(EmployeeSubmission submission, string accessToken, CancellationToken cancellationToken = default)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Post, new Uri(projectUrl, "/rest/v1/employee_submissions"), accessToken);
+        request.Content = JsonContent.Create(submission);
+        request.Headers.Add("Prefer", "return=minimal");
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task<bool> UpdateEmployeeSubmissionAsync(EmployeeSubmission submission, string accessToken, CancellationToken cancellationToken = default)
+    {
+        var payload = new Dictionary<string, object?>
+        {
+            ["employee_name"] = submission.EmployeeName,
+            ["department"] = submission.Department,
+            ["position"] = submission.Position,
+            ["study_date"] = submission.StudyDate,
+            ["form_data"] = submission.FormData,
+            ["updated_at"] = DateTimeOffset.UtcNow
+        };
+        return await ChangeOwnedAsync(HttpMethod.Patch, "employee_submissions", submission.UserId, submission.Id, payload, accessToken, cancellationToken);
+    }
+
+    public Task<bool> DeleteEmployeeSubmissionAsync(Guid userId, Guid submissionId, string accessToken, CancellationToken cancellationToken = default) =>
+        ChangeOwnedAsync(HttpMethod.Delete, "employee_submissions", userId, submissionId, null, accessToken, cancellationToken);
+
+    private async Task<IReadOnlyList<T>> ListOwnedAsync<T>(string table, Guid userId, string accessToken, CancellationToken cancellationToken)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/{table}?select=*&user_id=eq.{userId}&order=created_at.desc"), accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        return await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken) ?? [];
+    }
+
+    private async Task<T?> GetOwnedAsync<T>(string table, Guid userId, Guid submissionId, string accessToken, CancellationToken cancellationToken) where T : class
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/{table}?select=*&id=eq.{submissionId}&user_id=eq.{userId}&limit=1"), accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var records = await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken);
+        return records?.FirstOrDefault();
+    }
+
+    private async Task<bool> ChangeOwnedAsync(HttpMethod method, string table, Guid userId, Guid submissionId, object? payload, string accessToken, CancellationToken cancellationToken)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(method,
+            new Uri(projectUrl, $"/rest/v1/{table}?id=eq.{submissionId}&user_id=eq.{userId}"), accessToken);
+        if (payload is not null) request.Content = JsonContent.Create(payload);
+        request.Headers.Add("Prefer", "return=representation");
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var body = await response.Content.ReadAsStringAsync(cancellationToken);
+        if (string.IsNullOrWhiteSpace(body)) return false;
+        using var document = JsonDocument.Parse(body);
+        return document.RootElement.ValueKind == JsonValueKind.Array && document.RootElement.GetArrayLength() > 0;
+    }
+
+    public async Task<ValidationFormViewModel?> GetDraftAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
+    {
+        var formData = await GetDraftDataAsync(userId, accessToken, cancellationToken);
+        return formData?.Deserialize<ValidationFormViewModel>(new JsonSerializerOptions(JsonSerializerDefaults.Web));
+    }
+
+    public async Task<JsonElement?> GetDraftDataAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/validation_drafts?select=form_data&user_id=eq.{userId}"), accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        using var document = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellationToken), cancellationToken: cancellationToken);
+        if (document.RootElement.GetArrayLength() == 0) return null;
+        return document.RootElement[0].GetProperty("form_data").Clone();
+    }
+
+    public async Task SaveDraftAsync(Guid userId, ValidationFormViewModel model, string accessToken, CancellationToken cancellationToken = default)
+    {
+        await SaveDraftDataAsync(userId, JsonSerializer.SerializeToElement(model, new JsonSerializerOptions(JsonSerializerDefaults.Web)), accessToken, cancellationToken);
+    }
+
+    public async Task SaveDraftDataAsync(Guid userId, JsonElement formData, string accessToken, CancellationToken cancellationToken = default)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Post,
+            new Uri(projectUrl, "/rest/v1/validation_drafts?on_conflict=user_id"), accessToken);
+        request.Content = JsonContent.Create(new { user_id = userId, form_data = formData, updated_at = DateTimeOffset.UtcNow });
+        request.Headers.Add("Prefer", "resolution=merge-duplicates,return=minimal");
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task DeleteDraftAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default)
+    {
+        var projectUrl = GetProjectUrl();
+        using var request = CreateRequest(HttpMethod.Delete,
+            new Uri(projectUrl, $"/rest/v1/validation_drafts?user_id=eq.{userId}"), accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    private Uri GetProjectUrl()
+    {
+        if (!Uri.TryCreate(_settings.Url, UriKind.Absolute, out var projectUrl) || string.IsNullOrWhiteSpace(_settings.AnonKey))
+            throw new InvalidOperationException("Supabase is not configured. Set Supabase:Url and Supabase:AnonKey in user secrets or environment variables.");
+        return projectUrl;
+    }
+
+    private HttpRequestMessage CreateRequest(HttpMethod method, Uri uri, string accessToken)
+    {
+        var request = new HttpRequestMessage(method, uri);
+        request.Headers.Add("apikey", _settings.AnonKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        return request;
+    }
+
+    private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        if (response.IsSuccessStatusCode) return;
+
+        var responseBody = await response.Content.ReadAsStringAsync(cancellationToken);
+        throw new SupabaseRestException(response.StatusCode, responseBody);
+    }
+}
+
+public sealed class SupabaseRestException(HttpStatusCode statusCode, string responseBody)
+    : HttpRequestException($"Supabase REST request failed with HTTP {(int)statusCode} ({statusCode}).", null, statusCode)
+{
+    public HttpStatusCode SupabaseStatusCode { get; } = statusCode;
+    public string ResponseBody { get; } = responseBody;
+}

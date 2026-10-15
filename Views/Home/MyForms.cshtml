@@ -1,0 +1,90 @@
+@model IReadOnlyList<SupervisorValidation.Models.MyFormRecordViewModel>
+@{
+    Layout = null;
+    var accountType = ViewData["AccountType"] as string ?? "Account";
+    ViewData["Title"] = "My Forms";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>My Forms | Madison 88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="records-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">@accountType ACCOUNT</p>
+                <h1>My Forms</h1>
+                <p>View, edit, or remove forms saved to your account.</p>
+            </div>
+            <nav class="records-nav" aria-label="Form actions">
+                @if (accountType == "Employee")
+                {
+                    <a class="button button-primary" asp-controller="Home" asp-action="Employee">New Employee Form</a>
+                }
+                else
+                {
+                    <a class="button button-primary" asp-controller="Home" asp-action="Index">New Supervisor Form</a>
+                }
+                <form asp-controller="Auth" asp-action="Logout" method="post">@Html.AntiForgeryToken()<button class="button button-secondary" type="submit">Log out</button></form>
+            </nav>
+        </header>
+
+        @if (ViewData["LoadError"] is string loadError)
+        {
+            <p class="records-alert records-alert-error" role="alert">@loadError</p>
+        }
+        @if (TempData["FormNotice"] is string notice)
+        {
+            <p class="records-alert records-alert-success" role="status">@notice</p>
+        }
+        @if (TempData["FormError"] is string error)
+        {
+            <p class="records-alert records-alert-error" role="alert">@error</p>
+        }
+
+        <section class="records-card" aria-labelledby="records-heading">
+            <h2 id="records-heading">Completed Forms</h2>
+            @if (Model.Count == 0)
+            {
+                <p class="records-empty">You have no completed forms saved yet.</p>
+            }
+            else
+            {
+                <div class="records-table-wrap">
+                    <table class="records-table">
+                        <thead><tr><th>Form</th><th>Department / Team</th><th>Position / Role</th><th>Study Date</th><th>Saved</th><th>Actions</th></tr></thead>
+                        <tbody>
+                            @foreach (var record in Model)
+                            {
+                                <tr>
+                                    <td>@record.Title</td>
+                                    <td>@record.Department</td>
+                                    <td>@record.Position</td>
+                                    <td>@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</td>
+                                    <td>@record.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</td>
+                                    <td>
+                                        <div class="record-row-actions">
+                                            <a asp-controller="Home" asp-action="FormDetails" asp-route-id="@record.Id">View</a>
+                                            <a asp-controller="Home" asp-action="EditForm" asp-route-id="@record.Id">Edit</a>
+                                            <form asp-controller="Home" asp-action="DeleteForm" asp-route-id="@record.Id" method="post" onsubmit="return confirm('Delete this saved form? This cannot be undone.');">
+                                                @Html.AntiForgeryToken()
+                                                <button type="submit" class="record-delete">Delete</button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </main>
+    <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+</body>
+</html>

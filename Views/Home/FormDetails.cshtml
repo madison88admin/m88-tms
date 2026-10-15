@@ -1,0 +1,46 @@
+@model SupervisorValidation.Models.FormRecordDetailsViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = Model.Title;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>@Model.Title | Madison 88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="records-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">@Model.Type.ToUpperInvariant() FORM</p>
+                <h1>@Model.Title</h1>
+                <p>Saved @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
+            </div>
+            <nav class="records-nav" aria-label="Record actions">
+                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back to My Forms</a>
+                <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
+            </nav>
+        </header>
+
+        <section class="records-card">
+            <h2>Form Information</h2>
+            <dl class="record-metadata">
+                <div><dt>@(Model.Type == "Employee" ? "Employee" : "Supervisor")</dt><dd>@Model.OwnerName</dd></div>
+                <div><dt>Department / Team</dt><dd>@Model.Department</dd></div>
+                <div><dt>Position / Role</dt><dd>@Model.Position</dd></div>
+                <div><dt>Study Date</dt><dd>@(Model.StudyDate?.ToString("yyyy-MM-dd") ?? "—")</dd></div>
+            </dl>
+        </section>
+
+        <section class="records-card">
+            <h2>Saved Responses</h2>
+            <pre class="record-json">@Model.FormJson</pre>
+        </section>
+    </main>
+    <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+</body>
+</html>

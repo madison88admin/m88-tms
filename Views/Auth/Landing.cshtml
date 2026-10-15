@@ -1,0 +1,87 @@
+@model SupervisorValidation.Models.LoginViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Login";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#153b5b" />
+    <title>@ViewData["Title"] | Madison 88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
+</head>
+<body class="auth-landing auth-login">
+    <main class="auth-layout">
+        <section class="auth-stage" aria-label="Account login">
+            <section class="auth-form-card" aria-labelledby="login-heading">
+                <p class="auth-form-eyebrow">Madison 88 Workspace</p>
+                <h1 id="login-heading">Login</h1>
+                <p class="auth-form-description">Log in using your registered email address.</p>
+
+                @if (TempData["AuthSuccess"] is string successMessage)
+                {
+                    <p class="auth-notice auth-notice-success" role="status">@successMessage</p>
+                }
+                <div asp-validation-summary="ModelOnly" class="auth-errors" role="alert"></div>
+
+                <form asp-controller="Auth" asp-action="Landing" method="post">
+                    @Html.AntiForgeryToken()
+                    <div class="auth-fields">
+                        <div class="field">
+                            <label asp-for="Email">Email</label>
+                            <input asp-for="Email" type="email" autocomplete="username" placeholder="Enter your registered email" required />
+                            <span asp-validation-for="Email" class="field-error"></span>
+                        </div>
+                        <div class="field">
+                            <label asp-for="Password">Password</label>
+                            <div class="auth-password-control">
+                                <input asp-for="Password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+                                <button class="auth-password-toggle" type="button" data-password-toggle="Password" aria-label="Show password" aria-pressed="false">Show</button>
+                            </div>
+                            <span asp-validation-for="Password" class="field-error"></span>
+                        </div>
+                    </div>
+                    <button class="auth-action" type="submit">Login</button>
+                </form>
+                <p class="auth-switch">Don't have a registration yet? <a asp-controller="Auth" asp-action="Register">Register here</a></p>
+            </section>
+        </section>
+
+        <aside class="auth-aside auth-study-info" aria-labelledby="study-heading">
+            <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+                <img class="auth-logo" src="~/images/madison88-logo-transparent.png" srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
+            </a>
+            <div class="auth-aside-copy">
+                <p class="auth-aside-kicker">Employee &amp; Supervisor Workspace</p>
+                <h1 id="study-heading">Time and Motion Study</h1>
+                <p class="auth-aside-description">A structured view of daily work activities, time spent on tasks, workload, delays, and rework.</p>
+
+                <section class="auth-study-section" aria-labelledby="study-background-heading">
+                    <h2 id="study-background-heading">Background</h2>
+                    <ul>
+                        <li>Captures actual day-to-day work activities</li>
+                        <li>Records time spent, workload, delays, and rework</li>
+                        <li>Combines employee inputs with supervisor validation</li>
+                    </ul>
+                </section>
+                <section class="auth-study-section" aria-labelledby="study-purpose-heading">
+                    <h2 id="study-purpose-heading">Purpose</h2>
+                    <ul>
+                        <li>Understand how work is performed</li>
+                        <li>Measure workload and time allocation</li>
+                        <li>Identify process improvement opportunities</li>
+                        <li>Support capacity and resource planning</li>
+                    </ul>
+                </section>
+                <p class="auth-study-support">This information helps employees and supervisors understand work processes, review time allocation, identify improvement opportunities, and support resource planning.</p>
+            </div>
+            <p class="auth-aside-foot">© Madison 88. All rights reserved.</p>
+        </aside>
+    </main>
+    <script src="~/js/auth-landing.js" asp-append-version="true"></script>
+    <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+</body>
+</html>

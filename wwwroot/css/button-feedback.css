@@ -1,0 +1,41 @@
+button,
+input[type="button"],
+input[type="submit"],
+a.button,
+a.records-nav-link {
+    transition: filter .16s ease, transform .16s ease;
+}
+
+button:active,
+input[type="button"]:active,
+input[type="submit"]:active,
+a.button:active,
+a.records-nav-link:active {
+    transform: translateY(1px) scale(.985);
+}
+
+.button-feedback-loading {
+    cursor: progress !important;
+}
+
+.button-feedback-loading::after {
+    content: "";
+    display: inline-block;
+    width: .82em;
+    height: .82em;
+    margin-inline-start: .55em;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 50%;
+    vertical-align: -.12em;
+    animation: button-feedback-spin .7s linear infinite;
+}
+
+@keyframes button-feedback-spin {
+    to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .button-feedback-loading::after { animation-duration: 1.8s; }
+    button, input[type="button"], input[type="submit"], a.button, a.records-nav-link { transition: none; }
+}
