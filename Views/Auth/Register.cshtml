@@ -5,30 +5,34 @@
 }
 <!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#153b5b" />
-    <title>@ViewData["Title"] | Madison 88</title>
+    <title>@ViewData["Title"] | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
 </head>
+
 <body class="auth-landing auth-register">
     <main class="auth-layout">
         <section class="auth-stage" aria-label="Account registration">
             <section class="auth-form-card auth-register-card" aria-labelledby="register-heading">
-                <p class="auth-form-eyebrow">Madison 88 Workspace</p>
+                <p class="auth-form-eyebrow">Madison88 Workspace</p>
                 <h1 id="register-heading">Register</h1>
                 <p class="auth-form-description">Create your account using your email address.</p>
 
                 <div asp-validation-summary="ModelOnly" class="auth-errors" role="alert"></div>
 
-                <form asp-controller="Auth" asp-action="Register" method="post" data-registration-form data-send-code-url="@Url.Action("SendRegistrationCode", "Auth")">
+                <form asp-controller="Auth" asp-action="Register" method="post" data-registration-form
+                      data-send-code-url="@Url.Action("SendRegistrationCode", "Auth")">
                     @Html.AntiForgeryToken()
                     <div class="auth-fields">
                         <div class="field">
                             <label asp-for="Email">Email</label>
-                            <input asp-for="Email" type="email" autocomplete="email" placeholder="Enter your email address" required />
+                            <input asp-for="Email" type="email" autocomplete="email"
+                                   placeholder="Enter your email address" required />
                             <span asp-validation-for="Email" class="field-error"></span>
                         </div>
                         <div class="field">
@@ -43,8 +47,10 @@
                         <div class="field">
                             <label asp-for="Password">Password</label>
                             <div class="auth-password-control">
-                                <input asp-for="Password" type="password" autocomplete="new-password" minlength="8" placeholder="Create your password" required />
-                                <button class="auth-password-toggle" type="button" data-password-toggle="Password" aria-label="Show password" aria-pressed="false">Show</button>
+                                <input asp-for="Password" type="password" autocomplete="new-password" minlength="8"
+                                       placeholder="Create your password" required />
+                                <button class="auth-password-toggle" type="button" data-password-toggle="Password"
+                                        aria-label="Show password" aria-pressed="false">Show</button>
                             </div>
                             <span asp-validation-for="Password" class="field-error"></span>
                         </div>
@@ -52,29 +58,34 @@
                         <p class="auth-status" data-code-status role="status" aria-live="polite" hidden></p>
                         <div class="field">
                             <label asp-for="Code">Verification Code</label>
-                            <input asp-for="Code" autocomplete="one-time-code" inputmode="numeric" maxlength="6" placeholder="Enter the code sent to your email" required />
+                            <input asp-for="Code" autocomplete="one-time-code" inputmode="numeric" maxlength="6"
+                                   placeholder="Enter the code sent to your email" required />
                             <span asp-validation-for="Code" class="field-error"></span>
                         </div>
                     </div>
                     <button class="auth-action" type="submit">Register</button>
                 </form>
-                <p class="auth-switch">Already registered? <a asp-controller="Auth" asp-action="Landing">Login here</a></p>
+                <p class="auth-switch">Already registered? <a asp-controller="Auth" asp-action="Landing">Login here</a>
+                </p>
             </section>
-            <p class="auth-stage-foot">© Madison 88. All rights reserved.</p>
+            <p class="auth-stage-foot">© Madison88. All rights reserved.</p>
         </section>
         <aside class="auth-aside" aria-label="Madison 88">
             <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
-                <img class="auth-logo" src="~/images/madison88-logo-transparent.png" srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
+                <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
+                     srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
             </a>
             <div class="auth-aside-copy">
                 <p class="auth-aside-kicker">Employee &amp; Supervisor Workspace</p>
                 <h2>A clear view of every review.</h2>
-                <p class="auth-aside-description">A secure workspace for Madison 88 employees and supervisors to complete and manage their forms.</p>
-            </div>
-            <p class="auth-aside-foot">© Madison 88. All rights reserved.</p>
-        </aside>
-    </main>
-    <script src="~/js/auth-landing.js" asp-append-version="true"></script>
-    <script src="~/js/button-feedback.js" asp-append-version="true"></script>
-</body>
+                <p class="auth-aside-description">A secure workspace for Madison88 employees and supervisors to
+                    complete and manage their forms.</p>
+                </div>
+                <p class="auth-aside-foot">© Madison88. All rights reserved.</p>
+            </aside>
+        </main>
+        <script src="~/js/auth-landing.js" asp-append-version="true"></script>
+        <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+    </body>
+
 </html>

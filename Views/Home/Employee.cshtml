@@ -9,14 +9,16 @@
 }
 <!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#153b5b" />
-    <title>@ViewData["Title"] | Madison 88</title>
+    <title>@ViewData["Title"] | Madison88</title>
     <link rel="stylesheet" href="~/css/employee-form.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
 </head>
+
 <body>
     <main class="employee-page">
         <header class="page-header">
@@ -24,66 +26,133 @@
                 <div>
                     <p class="eyebrow">EMPLOYEE WORKDAY RECORD</p>
                     <h1>Employee One Working Day Research Form</h1>
-                    <p class="lead">Record the work activities, time, volume, waiting, and tools used during one typical working day.</p>
+                    <p class="lead">Record the work activities, time, volume, waiting, and tools used during one typical
+                        working day.</p>
+                    </div>
+                    <div class="employee-header-actions">
+                        <span class="account-badge">Employee Account</span>
+                        <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
+                    </div>
                 </div>
-                <div class="employee-header-actions">
-                    <span class="account-badge">Employee Account</span>
-                    <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
-                </div>
-            </div>
-            <section class="notice-card">
-                <h2>How to complete this form</h2>
-                <ul>
-                    <li>Record what happened during the study day using actual values or your best available estimates.</li>
-                    <li>Describe activities and delays factually. This form is for process and capacity analysis, not individual performance evaluation.</li>
-                    <li>Separate waiting time from active work time where practical. Enter N/A when a question does not apply.</li>
-                </ul>
-            </section>
-            <p class="required-note">All fields are required. Your unfinished entries are saved to your account automatically.</p>
-        </header>
+                <section class="notice-card">
+                    <h2>How to complete this form</h2>
+                    <ul>
+                        <li>Record what happened during the study day using actual values or your best available estimates.
+                        </li>
+                        <li>Describe activities and delays factually. This form is for process and capacity analysis, not
+                            individual performance evaluation.</li>
+                            <li>Separate waiting time from active work time where practical. Enter N/A when a question does not
+                                apply.</li>
+                            </ul>
+                        </section>
+                        <p class="required-note">All fields are required. Your unfinished entries are saved to your account
+                            automatically.</p>
+                        </header>
 
-        @if (ViewData["EmployeeDraftError"] is string draftError)
-        {
-            <p class="draft-status" role="status">@draftError</p>
-        }
-        <form id="employeeResearchForm" data-draft-url="@(ViewData["EmployeeSubmissionId"] is null ? Url.Action("SaveEmployeeDraft", "Home") : "")" data-save-url="@Url.Action("SaveEmployeeSubmission", "Home")" data-submission-id="@ViewData["EmployeeSubmissionId"]" novalidate>
-            @Html.AntiForgeryToken()
-            <section class="form-card" aria-labelledby="employee-info-heading">
-                <div class="section-title"><span>A</span><div><p class="eyebrow">ABOUT THE STUDY</p><h2 id="employee-info-heading">Employee Information</h2></div></div>
-                <div class="field-grid">
-                    <div class="field"><label for="employeeName">Employee Name <b>*</b></label><input id="employeeName" name="employeeName" autocomplete="name" required /></div>
-                    <div class="field"><label for="departmentTeam">Department / Team <b>*</b></label><select id="departmentTeam" name="departmentTeam" required><option value="">Choose a department or team</option>@foreach (var department in ValidationFormViewModel.DepartmentRoles.Keys.OrderBy(value => value)) { <option value="@department">@department</option> }</select></div>
-                    <div class="field"><label for="positionRole">Position / Role <b>*</b></label><select id="positionRole" name="positionRole" required disabled><option value="">Choose a department first</option></select></div>
-                    <div class="field"><label for="immediateSupervisor">Immediate Supervisor <b>*</b></label><input id="immediateSupervisor" name="immediateSupervisor" required /></div>
-                    <div class="field"><label for="studyDate">Study Date <b>*</b></label><input id="studyDate" name="studyDate" type="date" required /></div>
-                    <div class="field"><label for="totalWorkingHours">Total Working Hours <b>*</b></label><select id="totalWorkingHours" name="totalWorkingHours" required><option value="">Choose total working hours</option>@for (var hour = 1; hour <= 8; hour++) { <option value="@hour">@hour hour@(hour == 1 ? "" : "s")</option> }</select></div>
-                </div>
-            </section>
-
-            <section class="form-card" aria-labelledby="activity-heading">
-                <div class="section-title"><span>B</span><div><p class="eyebrow">ONE-DAY ACTIVITY LOG</p><h2 id="activity-heading">Activity Log</h2></div></div>
-                <p class="section-description">Choose a core task for your position. Use “Other task” when the activity is not listed.</p>
-                <div class="table-scroll">
-                    <table class="activity-table">
-                        <thead><tr>
-                            <th>Core Task</th><th>Start Time</th><th>End Time</th><th>Frequency</th><th>Volume</th><th>Duration (Hours)</th><th>Waiting / Delay (Hours)</th><th>Delay Cause</th><th>Active Time</th><th>Average Active Time / Transaction</th><th>System / Tool Used</th><th>Work Mode</th><th><span class="visually-hidden">Actions</span></th>
-                        </tr></thead>
-                        <tbody id="activityRows"></tbody>
-                        <tfoot><tr>
-                            <th colspan="4">Totals / Averages</th><td id="totalVolume">0</td><td id="totalDuration">0.00</td><td id="totalWaiting">0.00</td><td></td><td id="totalActive">0.00</td><td id="totalAverage">0.00</td><td colspan="3"></td>
-                        </tr></tfoot>
-                    </table>
-                </div>
-                <div class="table-actions"><button class="button button-secondary" type="button" id="addActivity">Add Activity</button><span id="activityMessage" class="inline-message" role="alert"></span></div>
-            </section>
-
-            <section class="form-card" aria-labelledby="questions-heading">
-                <div class="section-title"><span>C</span><div><p class="eyebrow">END-OF-DAY REFLECTION</p><h2 id="questions-heading">End-of-Day Questions</h2></div></div>
-                <p class="section-description">Answer based on what occurred during the study day. Enter N/A if a question does not apply.</p>
-                <div class="question-list">
-                    @{
-                        var questions = new[]
+                        @if (ViewData["EmployeeDraftError"] is string draftError)
                         {
+                            <p class="draft-status" role="status">@draftError</p>
+                        }
+                        <form id="employeeResearchForm"
+                              data-draft-url="@(ViewData["EmployeeSubmissionId"] is null ? Url.Action("SaveEmployeeDraft", "Home") : "")"
+                              data-save-url="@Url.Action("SaveEmployeeSubmission", "Home")"
+                              data-submission-id="@ViewData["EmployeeSubmissionId"]" novalidate>
+                            @Html.AntiForgeryToken()
+                            <section class="form-card" aria-labelledby="employee-info-heading">
+                                <div class="section-title"><span>A</span>
+                                    <div>
+                                        <p class="eyebrow">ABOUT THE STUDY</p>
+                                        <h2 id="employee-info-heading">Employee Information</h2>
+                                    </div>
+                                </div>
+                                <div class="field-grid">
+                                    <div class="field"><label for="employeeName">Employee Name <b>*</b></label><input id="employeeName"
+                                                                                                                          name="employeeName" autocomplete="name" required /></div>
+                                        <div class="field"><label for="departmentTeam">Department / Team <b>*</b></label><select
+                                            id="departmentTeam" name="departmentTeam" required>
+                                            <option value="">Choose a department or team</option>@foreach (var department in
+                                            ValidationFormViewModel.DepartmentRoles.Keys.OrderBy(value => value)) {
+                                                <option
+                                                value="@department">@department</option>
+                                            }
+                                        </select></div>
+                                        <div class="field"><label for="positionRole">Position / Role <b>*</b></label><select
+                                            id="positionRole" name="positionRole" required disabled>
+                                            <option value="">Choose a department first</option>
+                                        </select></div>
+                                        <div class="field"><label for="immediateSupervisor">Immediate Supervisor <b>*</b></label><input
+                                            id="immediateSupervisor" name="immediateSupervisor" required /></div>
+                                            <div class="field"><label for="studyDate">Study Date <b>*</b></label><input id="studyDate"
+                                                                                                                            name="studyDate" type="date" required /></div>
+                                                <div class="field"><label for="totalWorkingHours">Total Working Hours <b>*</b></label><select
+                                                    id="totalWorkingHours" name="totalWorkingHours" required>
+                                                    <option value="">Choose total working hours</option>@for (var hour = 1; hour <= 8; hour++) {
+                                                    <option value="@hour">@hour hour@(hour == 1 ? "" : "s")</option>
+                                                }
+                                            </select></div>
+                                        </div>
+                                    </section>
+
+                                    <section class="form-card" aria-labelledby="activity-heading">
+                                        <div class="section-title"><span>B</span>
+                                            <div>
+                                                <p class="eyebrow">ONE-DAY ACTIVITY LOG</p>
+                                                <h2 id="activity-heading">Activity Log</h2>
+                                            </div>
+                                        </div>
+                                        <p class="section-description">Choose a core task for your position. Use “Other task” when the activity
+                                            is not listed.</p>
+                                            <div class="table-scroll">
+                                                <table class="activity-table">
+                                                    <thead>
+                                                        <tr>
+                                                            <th>Core Task</th>
+                                                            <th>Start Time</th>
+                                                            <th>End Time</th>
+                                                            <th>Frequency</th>
+                                                            <th>Volume</th>
+                                                            <th>Duration (Hours)</th>
+                                                            <th>Waiting / Delay (Hours)</th>
+                                                            <th>Delay Cause</th>
+                                                            <th>Active Time</th>
+                                                            <th>Average Active Time / Transaction</th>
+                                                            <th>System / Tool Used</th>
+                                                            <th>Work Mode</th>
+                                                            <th><span class="visually-hidden">Actions</span></th>
+                                                        </tr>
+                                                    </thead>
+                                                    <tbody id="activityRows"></tbody>
+                                                    <tfoot>
+                                                        <tr>
+                                                            <th colspan="4">Totals / Averages</th>
+                                                            <td id="totalVolume">0</td>
+                                                            <td id="totalDuration">0.00</td>
+                                                            <td id="totalWaiting">0.00</td>
+                                                            <td></td>
+                                                            <td id="totalActive">0.00</td>
+                                                            <td id="totalAverage">0.00</td>
+                                                            <td colspan="3"></td>
+                                                        </tr>
+                                                    </tfoot>
+                                                </table>
+                                            </div>
+                                            <div class="table-actions"><button class="button button-secondary" type="button" id="addActivity">Add
+                                                Activity</button><span id="activityMessage" class="inline-message" role="alert"></span></div>
+                                            </section>
+
+                                            <section class="form-card" aria-labelledby="questions-heading">
+                                                <div class="section-title"><span>C</span>
+                                                    <div>
+                                                        <p class="eyebrow">END-OF-DAY REFLECTION</p>
+                                                        <h2 id="questions-heading">End-of-Day Questions</h2>
+                                                    </div>
+                                                </div>
+                                                <p class="section-description">Answer based on what occurred during the study day. Enter N/A if a
+                                                    question does not apply.</p>
+                                                    <div class="question-list">
+                                                        @{
+                                                            var questions = new[]
+                                                            {
                             "Which activity took the most time today? State the activity and approximate time.",
                             "Is there any additional job or task that is not included above? If so, describe it.",
                             "What, if anything, caused a delay or waiting time today?",
@@ -92,29 +161,37 @@
                             "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
                             "What change could make the process clearer, faster, or less repetitive?"
                         };
-                    }
-                    @for (var index = 0; index < questions.Length; index++)
-                    {
-                        <div class="question-item"><span class="question-number">@(index + 1)</span><div class="field"><label for="answer_@index">@questions[index] <b>*</b></label><textarea id="answer_@index" name="answers" rows="3" required placeholder="Write your response, or enter N/A"></textarea></div></div>
-                    }
-                </div>
-            </section>
+                                                        }
+                                                        @for (var index = 0; index < questions.Length; index++)
+                                                        {
+                                                            <div class="question-item"><span class="question-number">@(index + 1)</span>
+                                                                <div class="field"><label for="answer_@index">@questions[index] <b>*</b></label><textarea
+                                                                    id="answer_@index" name="answers" rows="3" required
+                                                                    placeholder="Write your response, or enter N/A"></textarea></div>
+                                                                </div>
+                                                            }
+                                                        </div>
+                                                    </section>
 
-            <footer class="form-footer">
-                <p id="draftStatus" class="draft-status" role="status">Draft autosaves to your account.</p>
-                <div class="footer-actions">
-                    <button class="button button-primary" type="submit">Save As...</button>
-                    <button class="button button-secondary" type="button" id="exportCsv">Save As CSV</button>
-                    <button class="button button-quiet" type="submit" form="logoutForm">Log out</button>
-                </div>
-                <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>
-            </footer>
-        </form>
-        <form id="logoutForm" asp-controller="Auth" asp-action="Logout" method="post" hidden>@Html.AntiForgeryToken()</form>
-    </main>
-    <script id="department-roles" type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
-    <script id="saved-employee-draft" type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeDraft))</script>
-    <script src="~/js/employee-form.js" asp-append-version="true"></script>
-    <script src="~/js/button-feedback.js" asp-append-version="true"></script>
-</body>
-</html>
+                                                    <footer class="form-footer">
+                                                        <p id="draftStatus" class="draft-status" role="status">Draft autosaves to your account.</p>
+                                                        <div class="footer-actions">
+                                                            <button class="button button-primary" type="submit">Save As...</button>
+                                                            <button class="button button-secondary" type="button" id="exportCsv">Save As CSV</button>
+                                                            <button class="button button-quiet" type="submit" form="logoutForm">Log out</button>
+                                                        </div>
+                                                        <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>
+                                                    </footer>
+                                                </form>
+                                                <form id="logoutForm" asp-controller="Auth" asp-action="Logout" method="post" hidden>@Html.AntiForgeryToken()
+                                                </form>
+                                            </main>
+                                            <script id="department-roles"
+                                                    type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
+                                            <script id="saved-employee-draft"
+                                                    type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeDraft))</script>
+                                            <script src="~/js/employee-form.js" asp-append-version="true"></script>
+                                            <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+                                        </body>
+
+                                    </html>

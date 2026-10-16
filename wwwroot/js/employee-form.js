@@ -290,6 +290,7 @@
 
     function openPrintReport(printWindow) {
         const reportHtml = buildReportHtml()
+            .replace("window.addEventListener('load',()=>window.print())", "window.addEventListener('load',()=>setTimeout(()=>{window.focus();window.print()},250))")
             .replace("</head>", "<style>.print-note{margin:24px 0 0;color:#64748b;font-size:12px;text-align:center}@media print{.print-note{display:none}}</style></head>")
             .replace("</body>", "<p class=\"print-note\">Choose Save as PDF in the print dialog to save a PDF copy, or choose a printer to print.</p></body>");
         printWindow.document.open();
