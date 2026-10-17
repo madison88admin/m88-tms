@@ -46,14 +46,14 @@
         ["Other Task", activity => get(activity, "otherTask")],
         ["Start Time", activity => get(activity, "startTime")],
         ["End Time", activity => get(activity, "endTime")],
-        ["Frequency", activity => get(activity, "frequency")],
-        ["Volume", activity => get(activity, "volume")],
+        ["Frequency (Periodic Tasks)", activity => get(activity, "frequency")],
+        ["Volume (No. of Transactions)", activity => get(activity, "volume")],
         ["Duration (Minutes)", activity => hoursAsMinutes(get(activity, "durationHours"))],
         ["Waiting / Delay (Minutes)", activity => hoursAsMinutes(get(activity, "waitingHours"))],
         ["Delay Cause", activity => get(activity, "delayCause")],
         ["Other Delay Cause", activity => get(activity, "otherDelayCause")],
-        ["Active Time (Minutes)", activity => hoursAsMinutes(get(activity, "activeHours"))],
-        ["Average Time / Transaction (Minutes)", activity => hoursAsMinutes(get(activity, "averageActiveHours"))],
+        ["Active Time (Duration – Waiting)", activity => hoursAsMinutes(get(activity, "activeHours"))],
+        ["Average Time / Transaction (Active Time ÷ Volume)", activity => hoursAsMinutes(get(activity, "averageActiveHours"))],
         ["System / Tool Used", activity => get(activity, "systemUsed")],
         ["Work Mode", activity => get(activity, "workMode")]
     ];
