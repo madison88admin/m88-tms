@@ -75,8 +75,7 @@ public sealed class ValidationFormViewModel : IValidatableObject
         "What constraints should be considered before changing the process? (e.g., approvals, controls, compliance, customer requirements, data quality, system limitations.)"
     ];
 
-    private static readonly string[] Frequencies = ["Daily", "Weekly", "Monthly"];
-    private static readonly string[] PeriodicFrequencies = ["Weekly", "Monthly"];
+    private static readonly string[] Frequencies = ["Daily", "Weekly", "Monthly", "Quarterly"];
     private static readonly string[] WaitingCauses =
     [
         "Approval",
@@ -156,11 +155,6 @@ public sealed class ValidationFormViewModel : IValidatableObject
                 yield return new ValidationResult("Select a valid task frequency.", [prefix + nameof(row.Frequency)]);
             }
 
-            if (!PeriodicFrequencies.Contains(row.PeriodicFrequency))
-            {
-                yield return new ValidationResult("Select a valid periodic frequency.", [prefix + nameof(row.PeriodicFrequency)]);
-            }
-
             if (!WaitingCauses.Contains(row.WaitingCause))
             {
                 yield return new ValidationResult("Select a valid waiting cause.", [prefix + nameof(row.WaitingCause)]);
@@ -220,9 +214,6 @@ public sealed class ValidationTaskRow
 
     [Required]
     public TimeOnly? EndTime { get; set; }
-
-    [Required]
-    public string PeriodicFrequency { get; set; } = string.Empty;
 
     [Required]
     [Range(typeof(decimal), "1", "100")]

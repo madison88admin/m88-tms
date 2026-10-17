@@ -52,8 +52,8 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         EnsureConfigured();
         EnsureServiceRoleConfigured();
 
-        if (role is not ("Employee" or "Supervisor"))
-            throw new ArgumentException("Choose Employee or Supervisor.", nameof(role));
+        if (role is not ("Employee" or "Supervisor" or "Manager"))
+            throw new ArgumentException("Choose Employee, Supervisor, or Manager.", nameof(role));
 
         using var request = CreateRequest(HttpMethod.Post, "/auth/v1/admin/users", new
         {
@@ -76,8 +76,8 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         var accountType = user.TryGetProperty("app_metadata", out var appMetadata)
             && appMetadata.TryGetProperty("account_type", out var accountTypeValue)
             && accountTypeValue.ValueKind == JsonValueKind.String
-            && accountTypeValue.GetString() == "Employee"
-                ? "Employee"
+            && accountTypeValue.GetString() is "Employee" or "Supervisor" or "Manager"
+                ? accountTypeValue.GetString()!
                 : "Supervisor";
         return new SupabaseUserSession(
             user.GetProperty("id").GetGuid(),

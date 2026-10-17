@@ -8,7 +8,7 @@ public sealed class RegistrationViewModel
     public string Email { get; set; } = string.Empty;
 
     [Required]
-    [RegularExpression("^(Employee|Supervisor)$", ErrorMessage = "Choose Employee or Supervisor.")]
+    [RegularExpression("^(Employee|Supervisor|Manager)$", ErrorMessage = "Choose Employee, Supervisor, or Manager.")]
     public string Role { get; set; } = string.Empty;
 
     [Required, MinLength(8), DataType(DataType.Password)]

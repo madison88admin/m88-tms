@@ -21,7 +21,6 @@ h1, h2 { color: var(--navy); }
 h1 { margin: 0; font-size: clamp(24px, 3vw, 34px); line-height: 1.2; }
 h2 { margin: 0; font-size: 20px; }
 .lead { margin: 9px 0 0; color: var(--muted); }
-.account-badge { flex: 0 0 auto; border-radius: 999px; padding: 7px 12px; background: #eaf1f7; color: var(--navy); font-size: 12px; font-weight: 700; }
 .employee-header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 10px; }
 .records-nav-link { display: inline-flex; min-height: 36px; align-items: center; border: 1px solid #cbd9e5; border-radius: 8px; padding: 0 12px; background: #f2f6fa; color: var(--navy); font-size: 12px; font-weight: 700; text-decoration: none; }
 .records-nav-link:hover { background: #e7eff6; }
@@ -47,6 +46,7 @@ input[readonly] { background: #f1f5f8; }
 .activity-table { width: 100%; min-width: 1420px; border-collapse: collapse; font-size: 12px; }
 .activity-table th, .activity-table td { padding: 8px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
 .activity-table thead th { background: #eaf1f7; color: var(--navy); font-size: 11px; }
+.activity-table thead th { text-align: center; vertical-align: middle; }
 .activity-table tfoot th, .activity-table tfoot td { background: #f4f7fa; font-weight: 800; }
 .activity-table input, .activity-table select { min-width: 82px; min-height: 36px; padding: 7px; font-size: 12px; }
 .activity-table .task-select { min-width: 260px; }
@@ -57,21 +57,24 @@ input[readonly] { background: #f1f5f8; }
 .question-list { display: grid; gap: 13px; }
 .question-item { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 12px; padding-bottom: 13px; border-bottom: 1px solid var(--line); }
 .question-number { display: grid; width: 28px; height: 28px; place-items: center; border-radius: 50%; background: #edf3f8; color: var(--navy); font-weight: 800; }
-.form-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; }
+.form-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 14px; }
 .draft-status { margin: 0; color: var(--muted); font-size: 12px; }
-.footer-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.footer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-left: auto; }
 .button { min-height: 40px; padding: 9px 15px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 700; }
 .button-primary { background: var(--navy); color: #fff; }
 .button-primary:hover { background: #0e2f4a; }
 .button-secondary { border: 1px solid #cbd7e2; background: #fff; color: var(--navy); }
 .button-secondary:hover, .button-quiet:hover { background: #f2f6f9; }
 .button-quiet { background: transparent; color: #52657a; }
+.button-logout { background: #17658c; color: #fff; }
+.button-logout:hover { background: #104d6c; }
+.employee-page #employeeName, .employee-page #immediateSupervisor { text-transform: capitalize; }
 .form-message { flex: 0 0 100%; margin: 0; }
 .form-message:empty, .inline-message:empty { display: none; }
 .remove-activity { min-width: 36px; min-height: 36px; border: 1px solid #e2b8b4; border-radius: 6px; background: #fff7f6; color: #a43b34; cursor: pointer; font-weight: 800; }
 .invalid-field { border-color: var(--red) !important; background: #fff6f5 !important; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 @media (max-width: 850px) { .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .employee-page { width: calc(100% - 20px); margin: 10px auto 24px; } .page-header, .form-card, .form-footer { padding: 16px; } .header-topline { display: block; } .account-badge { display: inline-block; margin-top: 12px; } .field-grid { grid-template-columns: 1fr; } .form-footer { align-items: flex-start; flex-direction: column; } }
+@media (max-width: 600px) { .employee-page { width: calc(100% - 20px); margin: 10px auto 24px; } .page-header, .form-card, .form-footer { padding: 16px; } .header-topline { display: block; } .field-grid { grid-template-columns: 1fr; } .form-footer { align-items: flex-start; flex-direction: column; } .footer-actions { align-self: flex-end; } }
 @media print { body { min-width: 0; background: #fff; } .employee-page { width: 100%; margin: 0; } .page-header, .form-card { box-shadow: none; break-inside: avoid; } .footer-actions, .draft-status { display: none; } }
 @media (max-width: 600px) { .employee-header-actions { flex-wrap: wrap; } }

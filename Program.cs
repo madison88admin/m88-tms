@@ -107,7 +107,8 @@ builder.Services.AddAuthentication("SupervisorCookie")
 builder.Services.AddAuthorization(options =>
 {
     options.AddPolicy("SupervisorOnly", policy =>
-        policy.RequireAuthenticatedUser().RequireClaim("account_type", "Supervisor"));
+        policy.RequireAuthenticatedUser().RequireAssertion(context =>
+            context.User.HasClaim("account_type", "Supervisor") || context.User.HasClaim("account_type", "Manager")));
     options.AddPolicy("EmployeeOnly", policy =>
         policy.RequireAuthenticatedUser().RequireClaim("account_type", "Employee"));
 });

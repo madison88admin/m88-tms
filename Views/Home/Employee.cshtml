@@ -30,7 +30,6 @@
                         working day.</p>
                     </div>
                     <div class="employee-header-actions">
-                        <span class="account-badge">Employee Account</span>
                         <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
                     </div>
                 </div>
@@ -61,16 +60,16 @@
                             <section class="form-card" aria-labelledby="employee-info-heading">
                                 <div class="section-title"><span>A</span>
                                     <div>
-                                        <p class="eyebrow">ABOUT THE STUDY</p>
+                                        <p class="eyebrow">EMPLOYEE DETAILS</p>
                                         <h2 id="employee-info-heading">Employee Information</h2>
                                     </div>
                                 </div>
                                 <div class="field-grid">
-                                    <div class="field"><label for="employeeName">Employee Name <b>*</b></label><input id="employeeName"
-                                                                                                                          name="employeeName" autocomplete="name" required /></div>
+                                        <div class="field"><label for="employeeName">Employee Name <b>*</b></label><input id="employeeName"
+                                                                                                                          name="employeeName" autocomplete="name" placeholder="Enter your full name" required /></div>
                                         <div class="field"><label for="departmentTeam">Department / Team <b>*</b></label><select
                                             id="departmentTeam" name="departmentTeam" required>
-                                            <option value="">Choose a department or team</option>@foreach (var department in
+                                            <option value="" disabled selected hidden>Choose a department or team</option>@foreach (var department in
                                             ValidationFormViewModel.DepartmentRoles.Keys.OrderBy(value => value)) {
                                                 <option
                                                 value="@department">@department</option>
@@ -78,15 +77,15 @@
                                         </select></div>
                                         <div class="field"><label for="positionRole">Position / Role <b>*</b></label><select
                                             id="positionRole" name="positionRole" required disabled>
-                                            <option value="">Choose a department first</option>
+                                            <option value="" disabled selected hidden>Choose a department first</option>
                                         </select></div>
                                         <div class="field"><label for="immediateSupervisor">Immediate Supervisor <b>*</b></label><input
-                                            id="immediateSupervisor" name="immediateSupervisor" required /></div>
+                                            id="immediateSupervisor" name="immediateSupervisor" placeholder="Enter your supervisor’s name" required /></div>
                                             <div class="field"><label for="studyDate">Study Date <b>*</b></label><input id="studyDate"
-                                                                                                                            name="studyDate" type="date" required /></div>
-                                                <div class="field"><label for="totalWorkingHours">Total Working Hours <b>*</b></label><select
+                                                                                                                            name="studyDate" type="date" placeholder="Select the study date" required /></div>
+                                                <div class="field"><label for="totalWorkingHours">Total Working Hours (8–12) <b>*</b></label><select
                                                     id="totalWorkingHours" name="totalWorkingHours" required>
-                                                    <option value="">Choose total working hours</option>@for (var hour = 1; hour <= 8; hour++) {
+                                                    <option value="" disabled selected hidden>Choose total working hours</option>@for (var hour = 8; hour <= 12; hour++) {
                                                     <option value="@hour">@hour hour@(hour == 1 ? "" : "s")</option>
                                                 }
                                             </select></div>
@@ -109,13 +108,13 @@
                                                             <th>Core Task</th>
                                                             <th>Start Time</th>
                                                             <th>End Time</th>
-                                                            <th>Frequency</th>
-                                                            <th>Volume</th>
-                                                            <th>Duration (Hours)</th>
-                                                            <th>Waiting / Delay (Hours)</th>
+                                                            <th>Frequency<br><span>(Periodic Tasks)</span></th>
+                                                            <th>Volume<br><span>(No. of Transactions)</span></th>
+                                                            <th>Duration (Minutes)</th>
+                                                            <th>Waiting / Delay (Minutes)</th>
                                                             <th>Delay Cause</th>
-                                                            <th>Active Time</th>
-                                                            <th>Average Active Time / Transaction</th>
+                                                            <th>Active Time (Duration – Waiting)</th>
+                                                            <th>Average Time / Transaction (Active Time ÷ Volume)</th>
                                                             <th>System / Tool Used</th>
                                                             <th>Work Mode</th>
                                                             <th><span class="visually-hidden">Actions</span></th>
@@ -126,11 +125,11 @@
                                                         <tr>
                                                             <th colspan="4">Totals / Averages</th>
                                                             <td id="totalVolume">0</td>
-                                                            <td id="totalDuration">0.00</td>
-                                                            <td id="totalWaiting">0.00</td>
+                                                            <td id="totalDuration">0 minutes (0.00 hours)</td>
+                                                            <td id="totalWaiting">0 minutes (0.00 hours)</td>
                                                             <td></td>
-                                                            <td id="totalActive">0.00</td>
-                                                            <td id="totalAverage">0.00</td>
+                                                            <td id="totalActive">0 minutes (0.00 hours)</td>
+                                                            <td id="totalAverage">0 minutes (0.00 hours)</td>
                                                             <td colspan="3"></td>
                                                         </tr>
                                                     </tfoot>
@@ -177,8 +176,7 @@
                                                         <p id="draftStatus" class="draft-status" role="status">Draft autosaves to your account.</p>
                                                         <div class="footer-actions">
                                                             <button class="button button-primary" type="submit">Save As...</button>
-                                                            <button class="button button-secondary" type="button" id="exportCsv">Save As CSV</button>
-                                                            <button class="button button-quiet" type="submit" form="logoutForm">Log out</button>
+                                                            <button class="button button-logout" type="submit" form="logoutForm">Log out</button>
                                                         </div>
                                                         <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>
                                                     </footer>

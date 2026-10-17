@@ -3,32 +3,24 @@
 @using System.Text.Json
 @{
     Layout = null;
-    ViewData["Title"] = "Supervisor Validation Form";
+    ViewData["Title"] = "Manager/Supervisor Form";
     var departments = ValidationFormViewModel.DepartmentRoles.Keys
         .OrderBy(department => department, StringComparer.OrdinalIgnoreCase)
         .Select(department => new SelectListItem(department, department));
     var frequencies = new[]
     {
-        new SelectListItem("", ""),
         new SelectListItem("Daily", "Daily"),
         new SelectListItem("Weekly", "Weekly"),
-        new SelectListItem("Monthly"    , "Monthly")
-    };
-    var periodicFrequencies = new[]
-    {
-        new SelectListItem("", ""),
-        new SelectListItem("Weekly", "Weekly"),
-        new SelectListItem("Monthly", "Monthly")
+        new SelectListItem("Monthly", "Monthly"),
+        new SelectListItem("Quarterly", "Quarterly")
     };
     var yesNo = new[]
     {
-        new SelectListItem("", ""),
         new SelectListItem("Yes", "Yes"),
         new SelectListItem("No", "No")
     };
     var waitingCauses = new[]
     {
-        new SelectListItem("", ""),
         new SelectListItem("Approval", "Approval"),
         new SelectListItem("Missing / Awaiting Information", "Missing / Awaiting Information"),
         new SelectListItem("System Issue or Response", "System Issue or Response"),
@@ -38,14 +30,12 @@
     };
     var workModes = new[]
     {
-        new SelectListItem("", ""),
         new SelectListItem("Manual", "Manual"),
         new SelectListItem("System-assisted", "System-assisted"),
         new SelectListItem("Both", "Both")
     };
     var basisOptions = new[]
     {
-        new SelectListItem("", ""),
         new SelectListItem("System Report", "System Report"),
         new SelectListItem("Observed", "Observed"),
         new SelectListItem("Estimate", "Estimate")
@@ -53,6 +43,7 @@
 }
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -61,13 +52,14 @@
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
 </head>
+
 <body>
     <main class="page-shell">
         <header class="hero panel">
-            <div class="hero-mark" aria-hidden="true">SV</div>
+            <div class="hero-mark" aria-hidden="true">MSV</div>
             <div class="hero-copy">
                 <p class="eyebrow">WORKFORCE REVIEW · VALIDATION</p>
-                <h1>Supervisor Validation Form</h1>
+                <h1>Manager/Supervisor Form</h1>
                 <p class="hero-description">Validate employee activity logs for the roles under your supervision.</p>
             </div>
             <div class="hero-side">
@@ -75,211 +67,278 @@
             </div>
             <div class="notice" role="note">
                 <span class="notice-icon" aria-hidden="true">i</span>
-                <p><strong>All fields are mandatory.</strong> Choose “N/A” in text answers where a question does not apply.</p>
-            </div>
-        </header>
-
-        @if (ViewData["DraftError"] is string draftError)
-        {
-            <p class="draft-status" role="status">@draftError</p>
-        }
-        <form asp-controller="Home" asp-action="Save" method="post" id="validationForm" novalidate target="_blank" data-draft-url="@(Model.SubmissionId.HasValue ? "" : Url.Action("SaveDraft", "Home"))">
-            @Html.AntiForgeryToken()
-            <input asp-for="SubmissionId" type="hidden" />
-
-            <section class="panel section-panel" aria-labelledby="supervisor-heading">
-                <div class="section-heading">
-                    <span class="section-number">A</span>
-                    <div>
-                        <p class="eyebrow">REVIEW OWNER</p>
-                        <h2 id="supervisor-heading">Supervisor information</h2>
-                    </div>
+                <p><strong>All fields are mandatory.</strong> Choose “N/A” in text answers where a question does not
+                    apply.</p>
                 </div>
-                <div class="field-grid">
-                    <div class="field">
-                        <label asp-for="SupervisorName">Supervisor name <span class="required">*</span></label>
-                        <input asp-for="SupervisorName" id="SupervisorName" autocomplete="name" placeholder="e.g. Alex Morgan" required />
-                        <span asp-validation-for="SupervisorName" class="field-error"></span>
-                    </div>
-                    <div class="field">
-                        <label asp-for="Department">Department / team <span class="required">*</span></label>
-                        <select asp-for="Department" asp-items="departments" id="Department" required>
-                            <option value="">Choose a department or team</option>
-                        </select>
-                        <span asp-validation-for="Department" class="field-error"></span>
-                    </div>
-                    <div class="field">
-                        <label asp-for="Position">Position / role reviewed <span class="required">*</span></label>
-                        <select asp-for="Position" id="Position" data-selected-position="@Model.Position" required>
-                            <option value="">Choose a position or role</option>
-                        </select>
-                        <span asp-validation-for="Position" class="field-error"></span>
-                    </div>
-                    <div class="field">
-                        <label asp-for="Headcount">Current team headcount <span class="required">*</span></label>
-                        <div class="input-suffix headcount-control">
-                            <input asp-for="Headcount" class="headcount-input" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]+)?" required />
-                            <span class="headcount-steps" aria-label="Adjust headcount">
-                                <button type="button" class="headcount-step" data-step="0.5" aria-label="Increase headcount">+</button>
-                                <button type="button" class="headcount-step" data-step="-0.5" aria-label="Decrease headcount">−</button>
-                            </span>
-                            <span>FTE</span>
-                        </div>
-                        <small>Part-time employees count as 0.5.</small>
-                        <span asp-validation-for="Headcount" class="field-error"></span>
-                    </div>
-                    <div class="field">
-                        <label asp-for="EmployeeCount">Employees included in the study <span class="required">*</span></label>
-                        <input asp-for="EmployeeCount" type="number" min="1" step="1" required />
-                        <span asp-validation-for="EmployeeCount" class="field-error"></span>
-                    </div>
-                    <div class="field">
-                        <label asp-for="StudyDate">Study date / period <span class="required">*</span></label>
-                        <input asp-for="StudyDate" type="date" required />
-                        <span asp-validation-for="StudyDate" class="field-error"></span>
-                    </div>
-                </div>
-            </section>
+            </header>
 
-            <section class="panel section-panel" aria-labelledby="tasks-heading">
-                <div class="section-heading section-heading-spread">
+            @if (ViewData["DraftError"] is string draftError)
+            {
+                <p class="draft-status" role="status">@draftError</p>
+            }
+            <form asp-controller="Home" asp-action="Save" method="post" id="validationForm" novalidate target="_blank"
+                  data-draft-url="@(Model.SubmissionId.HasValue ? "" : Url.Action("SaveDraft", "Home"))">
+                @Html.AntiForgeryToken()
+                <input asp-for="SubmissionId" type="hidden" />
+
+                <section class="panel section-panel" aria-labelledby="supervisor-heading">
                     <div class="section-heading">
-                        <span class="section-number">B</span>
+                        <span class="section-number">A</span>
                         <div>
-                            <p class="eyebrow">ACTIVITY LOG REVIEW</p>
-                            <h2 id="tasks-heading">Role / process validation</h2>
+                            <p class="eyebrow">REVIEW OWNER</p>
+                            <h2 id="supervisor-heading">Manager/Supervisor Information</h2>
                         </div>
                     </div>
-                    <span class="section-caption">Enter one task or process per row</span>
-                </div>
-                <div class="table-frame">
-                    <table class="task-table" id="taskTable">
-                        <thead>
-                            <tr>
-                                <th scope="col">Task / Process</th>
-                                <th scope="col">Task Percentage</th>
-                                <th scope="col">Frequency</th>
-                                <th scope="col">Volume / Day</th>
-                                <th scope="col">Average Minutes/Instance</th>
-                                <th scope="col">Start-End Time</th>
-                                <th scope="col">Periodic Frequency</th>
-                                <th scope="col">Percentage of Team Performing</th>
-                                <th scope="col">Consistent with Employee Log</th>
-                                <th scope="col">Difference / Remarks</th>
-                                <th scope="col">Main Waiting Cause</th>
-                                <th scope="col">Rework (Approx. % of Transactions)</th>
-                                <th scope="col">Work Mode</th>
-                                <th scope="col">Basis</th>
-                                <th scope="col"><span class="visually-hidden">Actions</span></th>
-                            </tr>
-                        </thead>
-                        <tbody id="taskRows">
-                            @for (var i = 0; i < Model.Rows.Count; i++)
-                            {
-                                <tr class="task-row">
-                                    <td>
-                                        <select asp-for="Rows[i].Task" class="core-task" data-saved-task="@Model.Rows[i].Task" aria-label="Task or process" required><option value=""></option></select>
-                                        <span asp-validation-for="Rows[i].Task" class="field-error"></span>
-                                    </td>
-                                    <td>
-                                        <div class="input-suffix compact-suffix">
-                                            <input asp-for="Rows[i].TaskPercentage" type="number" min="1" max="100" step="0.01" required aria-label="Task percentage" />
-                                            <span>%</span>
-                                        </div>
-                                        <span asp-validation-for="Rows[i].TaskPercentage" class="field-error"></span>
-                                    </td>
-                                    <td><select asp-for="Rows[i].Frequency" asp-items="frequencies" aria-label="Frequency" required></select><span asp-validation-for="Rows[i].Frequency" class="field-error"></span></td>
-                                    <td><input asp-for="Rows[i].VolumePerDay" type="number" min="1" step="1" aria-label="Volume per day" required /><span asp-validation-for="Rows[i].VolumePerDay" class="field-error"></span></td>
-                                    <td><input asp-for="Rows[i].AverageMinutes" type="number" min="1" step="1" aria-label="Average minutes per instance" required /><span asp-validation-for="Rows[i].AverageMinutes" class="field-error"></span></td>
+                    <div class="field-grid">
+                        <div class="field">
+                            <label asp-for="SupervisorName">Manager/Supervisor name <span class="required">*</span></label>
+                            <input asp-for="SupervisorName" id="SupervisorName" autocomplete="name"
+                                   placeholder="e.g. Maritoni Sapinoso" required />
+                            <span asp-validation-for="SupervisorName" class="field-error"></span>
+                        </div>
+                        <div class="field">
+                            <label asp-for="Department">Department / team <span class="required">*</span></label>
+                            <select asp-for="Department" asp-items="departments" id="Department" required>
+                                <option value="" disabled selected hidden>Choose a department or team</option>
+                            </select>
+                            <span asp-validation-for="Department" class="field-error"></span>
+                        </div>
+                        <div class="field">
+                            <label asp-for="Position">Position / role reviewed <span class="required">*</span></label>
+                            <select asp-for="Position" id="Position" data-selected-position="@Model.Position" required>
+                                <option value="" disabled selected hidden>Choose a position or role</option>
+                            </select>
+                            <span asp-validation-for="Position" class="field-error"></span>
+                        </div>
+                        <div class="field">
+                            <label asp-for="Headcount">Current team headcount <span class="required">*</span></label>
+                            <div class="input-suffix headcount-control">
+                                <input asp-for="Headcount"
+                                       value="@(Model.Headcount == 0 ? "" : Model.Headcount.ToString("0.##"))"
+                                       class="headcount-input" type="text" inputmode="decimal" pattern="[0-9]+([.][0-9]+)?"
+                                       placeholder="e.g., 8" required />
+                                <span class="headcount-steps" aria-label="Adjust headcount">
+                                    <button type="button" class="headcount-step" data-step="0.5"
+                                            aria-label="Increase headcount">+</button>
+                                    <button type="button" class="headcount-step" data-step="-0.5"
+                                            aria-label="Decrease headcount">−</button>
+                                </span>
+                                <span>FTE</span>
+                            </div>
+                            <small>Part-time employees count as 0.5.</small>
+                            <span asp-validation-for="Headcount" class="field-error"></span>
+                        </div>
+                        <div class="field">
+                            <label asp-for="EmployeeCount">Employees included in the study <span
+                                class="required">*</span></label>
+                                <input asp-for="EmployeeCount"
+                                       value="@(Model.EmployeeCount == 0 ? "" : Model.EmployeeCount.ToString())" type="number"
+                                       min="1" step="1" placeholder="e.g., 8" required />
+                                <span asp-validation-for="EmployeeCount" class="field-error"></span>
+                            </div>
+                            <div class="field">
+                                <label asp-for="StudyDate">Study date / period <span class="required">*</span></label>
+                                <input asp-for="StudyDate" type="date" required />
+                                <span asp-validation-for="StudyDate" class="field-error"></span>
+                            </div>
+                        </div>
+                    </section>
+
+                    <section class="panel section-panel" aria-labelledby="tasks-heading">
+                        <div class="section-heading section-heading-spread">
+                            <div class="section-heading">
+                                <span class="section-number">B</span>
+                                <div>
+                                    <p class="eyebrow">ACTIVITY LOG REVIEW</p>
+                                    <h2 id="tasks-heading">Role / process validation</h2>
+                                </div>
+                            </div>
+                            <span class="section-caption">Enter one task or process per row</span>
+                        </div>
+                        <div class="table-frame">
+                            <table class="task-table" id="taskTable">
+                                <thead>
+                                    <tr>
+                                        <th scope="col">Task / Process</th>
+                                        <th scope="col">Task Percentage</th>
+                                        <th scope="col">Frequency</th>
+                                        <th scope="col">Volume</th>
+                                        <th scope="col">Average Minutes/Instance</th>
+                                        <th scope="col">Start Time</th>
+                                        <th scope="col">End Time</th>
+                                        <th scope="col">Percentage of Team Performing</th>
+                                        <th scope="col">Consistent with Employee Log</th>
+                                        <th scope="col">Difference / Remarks</th>
+                                        <th scope="col">Main Waiting Cause</th>
+                                        <th scope="col">Rework (Approx. % of Transactions)</th>
+                                        <th scope="col">Work Mode</th>
+                                        <th scope="col">Basis</th>
+                                        <th scope="col"><span class="visually-hidden">Actions</span></th>
+                                    </tr>
+                                </thead>
+                                <tbody id="taskRows">
+                                    @for (var i = 0; i < Model.Rows.Count; i++)
+                                    {
+                                        <tr class="task-row">
+                                            <td>
+                                                <select asp-for="Rows[i].Task" class="core-task"
+                                                        data-saved-task="@Model.Rows[i].Task" aria-label="Task or process" required>
+                                                    <option value="" disabled selected hidden>Choose a task or process</option>
+                                                </select>
+                                                <span asp-validation-for="Rows[i].Task" class="field-error"></span>
+                                            </td>
+                                            <td>
+                                                <div class="input-suffix compact-suffix">
+                                                    <input asp-for="Rows[i].TaskPercentage"
+                                                           value="@(Model.Rows[i].TaskPercentage == 0 ? "" : Model.Rows[i].TaskPercentage.ToString("0.##"))"
+                                                           type="number" min="1" max="100" step="0.01" placeholder="e.g., 25" required
+                                                           aria-label="Task percentage" />
+                                                    <span>%</span>
+                                                </div>
+                                                <span asp-validation-for="Rows[i].TaskPercentage" class="field-error"></span>
+                                            </td>
+                                            <td><select asp-for="Rows[i].Frequency" aria-label="Frequency" required>
+                                                <option value="" disabled selected hidden>Choose a frequency</option>@foreach
+                                                (var item in frequencies) {
+                                        <option value="@item.Value">@item.Text</option>
+                                    }
+                                </select><span asp-validation-for="Rows[i].Frequency" class="field-error"></span>
+                            </td>
+                            <td><input asp-for="Rows[i].VolumePerDay"
+                                           value="@(Model.Rows[i].VolumePerDay == 0 ? "" : Model.Rows[i].VolumePerDay.ToString())"
+                                           type="number" min="1" step="1" placeholder="e.g., 100" aria-label="Volume"
+                                           required /><span asp-validation-for="Rows[i].VolumePerDay"
+                                                 class="field-error"></span></td>
+                                <td><input asp-for="Rows[i].AverageMinutes"
+                                               value="@(Model.Rows[i].AverageMinutes == 0 ? "" : Model.Rows[i].AverageMinutes.ToString())"
+                                               type="number" min="1" step="1" placeholder="e.g., 5"
+                                               aria-label="Average minutes per instance" required /><span
+                                    asp-validation-for="Rows[i].AverageMinutes" class="field-error"></span></td>
                                     <td>
                                         <div class="time-range-editor" data-time-range>
-                                            <span class="time-period-label">Start</span>
-                                            <div class="time-parts">
-                                                <select class="time-hour" aria-label="Start hour" required><option value=""></option>@for (var hour = 1; hour <= 12; hour++) { <option value="@hour">@hour.ToString("D2")</option> }</select>
-                                                <span aria-hidden="true">:</span>
-                                                <select class="time-minute" aria-label="Start minute" required><option value=""></option>@for (var minute = 0; minute < 60; minute++) { <option value="@minute">@minute.ToString("D2")</option> }</select>
-                                                <select class="time-meridiem" aria-label="Start AM or PM" required><option value=""></option><option value="AM">AM</option><option value="PM">PM</option></select>
-                                            </div>
-                                            <span class="time-period-label">End</span>
-                                            <div class="time-parts">
-                                                <select class="time-hour" aria-label="End hour" required><option value=""></option>@for (var hour = 1; hour <= 12; hour++) { <option value="@hour">@hour.ToString("D2")</option> }</select>
-                                                <span aria-hidden="true">:</span>
-                                                <select class="time-minute" aria-label="End minute" required><option value=""></option>@for (var minute = 0; minute < 60; minute++) { <option value="@minute">@minute.ToString("D2")</option> }</select>
-                                                <select class="time-meridiem" aria-label="End AM or PM" required><option value=""></option><option value="AM">AM</option><option value="PM">PM</option></select>
-                                            </div>
+                                            <label class="time-period-label" for="Rows_@(i)__StartTimePicker">Start</label>
+                                            <input id="Rows_@(i)__StartTimePicker" class="time-picker" type="time" step="60"
+                                                   aria-label="Start time" required />
                                             <input type="hidden" asp-for="Rows[i].StartTime" class="time-value" />
+                                        </div>
+                                        <span asp-validation-for="Rows[i].StartTime" class="field-error"></span>
+                                    </td>
+                                    <td>
+                                        <div class="time-range-editor" data-time-range>
+                                            <label class="time-period-label" for="Rows_@(i)__EndTimePicker">End</label>
+                                            <input id="Rows_@(i)__EndTimePicker" class="time-picker" type="time" step="60"
+                                                   aria-label="End time" required />
                                             <input type="hidden" asp-for="Rows[i].EndTime" class="time-value" />
                                         </div>
                                         <span class="field-error" data-time-error></span>
-                                        <span asp-validation-for="Rows[i].StartTime" class="field-error"></span>
                                         <span asp-validation-for="Rows[i].EndTime" class="field-error"></span>
                                     </td>
-                                    <td><select asp-for="Rows[i].PeriodicFrequency" asp-items="periodicFrequencies" aria-label="Periodic frequency" required></select><span asp-validation-for="Rows[i].PeriodicFrequency" class="field-error"></span></td>
                                     <td>
                                         <div class="input-suffix compact-suffix">
-                                            <input asp-for="Rows[i].TeamPercentage" type="number" min="1" max="100" step="0.01" aria-label="Percentage of team performing" required />
+                                            <input asp-for="Rows[i].TeamPercentage"
+                                                   value="@(Model.Rows[i].TeamPercentage == 0 ? "" : Model.Rows[i].TeamPercentage.ToString("0.##"))"
+                                                   type="number" min="1" max="100" step="0.01" placeholder="e.g., 50"
+                                                   aria-label="Percentage of team performing" required />
                                             <span>%</span>
                                         </div>
                                         <span asp-validation-for="Rows[i].TeamPercentage" class="field-error"></span>
                                     </td>
-                                    <td><select asp-for="Rows[i].LogMatch" asp-items="yesNo" aria-label="Consistent with employee log" required></select><span asp-validation-for="Rows[i].LogMatch" class="field-error"></span></td>
-                                    <td><input asp-for="Rows[i].Difference" aria-label="Difference or remarks" required /><span asp-validation-for="Rows[i].Difference" class="field-error"></span></td>
+                                    <td><select asp-for="Rows[i].LogMatch" aria-label="Consistent with employee log"
+                                                required>
+                                        <option value="" disabled selected hidden>Choose yes or no</option>@foreach (var
+                                        item in yesNo) {
+                                            <option value="@item.Value">@item.Text</option>
+                                        }
+                                    </select><span asp-validation-for="Rows[i].LogMatch" class="field-error"></span>
+                                </td>
+                                <td><input asp-for="Rows[i].Difference" placeholder="Add a remark"
+                                               aria-label="Difference or remarks" required /><span
+                                    asp-validation-for="Rows[i].Difference" class="field-error"></span></td>
                                     <td>
-                                        <select asp-for="Rows[i].WaitingCause" asp-items="waitingCauses" class="waiting-cause" aria-label="Main waiting cause" required></select>
+                                        <select asp-for="Rows[i].WaitingCause" class="waiting-cause"
+                                                aria-label="Main waiting cause" required>
+                                            <option value="" disabled selected hidden>Choose a waiting cause</option>
+                                            @foreach (var item in waitingCauses)
+                                            {
+                                                <option value="@item.Value">@item.Text
+                                                </option>
+                                            }
+                                        </select>
                                         <span asp-validation-for="Rows[i].WaitingCause" class="field-error"></span>
-                                        <input asp-for="Rows[i].OtherCause" class="other-cause" aria-label="Specify other waiting cause" placeholder="Specify other" hidden />
+                                        <input asp-for="Rows[i].OtherCause" class="other-cause"
+                                               aria-label="Specify other waiting cause" placeholder="Specify other" hidden />
                                         <span asp-validation-for="Rows[i].OtherCause" class="field-error"></span>
                                     </td>
                                     <td>
                                         <div class="input-suffix compact-suffix">
-                                            <input asp-for="Rows[i].ReworkPercentage" type="number" min="1" max="100" step="0.01" aria-label="Rework approximate percent of transactions" required />
+                                            <input asp-for="Rows[i].ReworkPercentage"
+                                                   value="@(Model.Rows[i].ReworkPercentage == 0 ? "" : Model.Rows[i].ReworkPercentage.ToString("0.##"))"
+                                                   type="number" min="1" max="100" step="0.01" placeholder="e.g., 5"
+                                                   aria-label="Rework approximate percent of transactions" required />
                                             <span>%</span>
                                         </div>
                                         <span asp-validation-for="Rows[i].ReworkPercentage" class="field-error"></span>
                                     </td>
-                                    <td><select asp-for="Rows[i].WorkMode" asp-items="workModes" aria-label="Work mode" required></select><span asp-validation-for="Rows[i].WorkMode" class="field-error"></span></td>
-                                    <td><select asp-for="Rows[i].Basis" asp-items="basisOptions" aria-label="Basis" required></select><span asp-validation-for="Rows[i].Basis" class="field-error"></span></td>
-                                    <td><button class="remove-row" type="button" aria-label="Remove task row">×</button></td>
-                                </tr>
-                            }
-                        </tbody>
-                        <tfoot>
-                            <tr>
-                                <th scope="row">Totals / Averages</th>
-                                <td id="totalTaskPercent">—</td>
-                                <td>—</td>
-                                <td id="totalVolume"></td>
-                                <td id="totalMinutes"></td>
-                                <td id="totalTaskDuration"></td>
-                                <td>—</td>
-                                <td id="averageTeamPercent">—</td>
-                                <td>—</td><td>—</td><td>—</td><td id="averageReworkPercent">—</td>
-                                <td colspan="2">—</td>
+                                    <td><select asp-for="Rows[i].WorkMode" aria-label="Work mode" required>
+                                        <option value="" disabled selected hidden>Choose a work mode</option>@foreach
+                                        (var item in workModes) {
+                                            <option value="@item.Value">@item.Text</option>
+                                        }
+                                    </select><span asp-validation-for="Rows[i].WorkMode" class="field-error"></span>
+                                </td>
+                                <td><select asp-for="Rows[i].Basis" aria-label="Basis" required>
+                                    <option value="" disabled selected hidden>Choose a basis</option>@foreach (var
+                                    item in basisOptions) {
+                                        <option value="@item.Value">@item.Text</option>
+                                    }
+                                </select><span asp-validation-for="Rows[i].Basis" class="field-error"></span></td>
+                                <td><button class="remove-row" type="button" aria-label="Remove task row">×</button>
+                                </td>
                             </tr>
-                        </tfoot>
-                    </table>
-                </div>
-                <div class="table-footer">
-                    <button class="button button-secondary" id="addRow" type="button">Add task</button>
-                </div>
-            </section>
+                        }
+                    </tbody>
+                    <tfoot>
+                        <tr>
+                            <th scope="row">Totals / Averages</th>
+                            <td id="totalTaskPercent">—</td>
+                            <td>—</td>
+                            <td id="totalVolume"></td>
+                            <td id="totalMinutes"></td>
+                            <td colspan="2" id="totalTaskDuration"></td>
+                            <td id="averageTeamPercent">—</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td>—</td>
+                            <td id="averageReworkPercent">—</td>
+                            <td colspan="3">—</td>
+                        </tr>
+                    </tfoot>
+                </table>
+            </div>
+            <div class="table-footer">
+                <button class="button button-secondary" id="addRow" type="button">Add task</button>
+            </div>
+        </section>
 
-            <section class="panel section-panel" aria-labelledby="questions-heading">
-                <div class="section-heading">
-                    <span class="section-number">C</span>
-                    <div>
-                        <p class="eyebrow">OBSERVATIONS</p>
-                        <h2 id="questions-heading">Neutral validation questions</h2>
-                    </div>
+        <section class="panel section-panel" aria-labelledby="questions-heading">
+            <div class="section-heading">
+                <span class="section-number">C</span>
+                <div>
+                    <p class="eyebrow">OBSERVATIONS</p>
+                    <h2 id="questions-heading">Neutral validation questions</h2>
                 </div>
-                <div class="question-list">
-                    @for (var i = 0; i < ValidationFormViewModel.Questions.Length; i++)
-                    {
-                        <div class="question-item">
-                            <div class="question-number">@(i + 1)</div>
-                            <div class="question-content">
-                                <label asp-for="Answers[i].Response">@ValidationFormViewModel.Questions[i] <span class="required">*</span></label>
-                                <textarea asp-for="Answers[i].Response" rows="3" placeholder="Write an observation, or enter N/A if it does not apply" required></textarea>
+            </div>
+            <div class="question-list">
+                @for (var i = 0; i < ValidationFormViewModel.Questions.Length; i++)
+                {
+                    <div class="question-item">
+                        <div class="question-number">@(i + 1)</div>
+                        <div class="question-content">
+                            <label asp-for="Answers[i].Response">@ValidationFormViewModel.Questions[i] <span
+                                class="required">*</span></label>
+                                <textarea asp-for="Answers[i].Response" rows="3"
+                                          placeholder="Write an observation, or enter N/A if it does not apply"
+                                          required></textarea>
                                 <span asp-validation-for="Answers[i].Response" class="field-error"></span>
                             </div>
                         </div>
@@ -290,16 +349,21 @@
             <footer class="form-actions">
                 <div class="save-actions">
                     <button class="button button-primary" id="saveButton" type="submit">Save As...</button>
-                    <button class="button button-secondary" id="saveCsvButton" type="button">Save As CSV</button>
-                </div>
-                <div asp-validation-summary="All" class="validation-summary @(ViewData.ModelState.IsValid ? "" : "is-visible")" role="alert" tabindex="-1"></div>
-                <button class="button button-secondary" id="logoutButton" type="submit" form="logoutForm">Log out</button>
-            </footer>
-        </form>
-        <form id="logoutForm" asp-controller="Auth" asp-action="Logout" method="post" hidden>@Html.AntiForgeryToken()</form>
-    </main>
-    <script id="department-roles" type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
-    <script src="~/js/validation-form.js" asp-append-version="true"></script>
-    <script src="~/js/button-feedback.js" asp-append-version="true"></script>
-</body>
+                    <button class="button button-logout" id="logoutButton" type="submit" form="logoutForm">Log
+                        out</button>
+                    </div>
+                    <div asp-validation-summary="All"
+                         class="validation-summary @(ViewData.ModelState.IsValid ? "" : "is-visible")" role="alert"
+                         tabindex="-1"></div>
+                </footer>
+            </form>
+            <form id="logoutForm" asp-controller="Auth" asp-action="Logout" method="post" hidden>@Html.AntiForgeryToken()
+            </form>
+        </main>
+        <script id="department-roles"
+                type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
+        <script src="~/js/validation-form.js" asp-append-version="true"></script>
+        <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+    </body>
+
 </html>

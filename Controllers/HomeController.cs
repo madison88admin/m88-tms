@@ -23,10 +23,10 @@ public class HomeController : Controller
     }
 
     [Authorize(Policy = "SupervisorOnly")]
-    public async Task<IActionResult> Index(CancellationToken cancellationToken)
+    public async Task<IActionResult> Index(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
         var model = new ValidationFormViewModel();
-        if (GetIdentity(out var userId, out var accessToken))
+        if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
             try
             {
@@ -42,11 +42,11 @@ public class HomeController : Controller
     }
 
     [Authorize(Policy = "EmployeeOnly")]
-    public async Task<IActionResult> Employee(CancellationToken cancellationToken)
+    public async Task<IActionResult> Employee(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
         ViewData["EmployeeUserId"] = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         var draft = JsonSerializer.SerializeToElement<object?>(null);
-        if (GetIdentity(out var userId, out var accessToken))
+        if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
             try
             {
@@ -66,7 +66,7 @@ public class HomeController : Controller
     public async Task<IActionResult> MyForms(CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
-        ViewData["AccountType"] = IsEmployeeAccount() ? "Employee" : IsSupervisorAccount() ? "Supervisor" : "Account";
+        ViewData["AccountType"] = User.FindFirstValue("account_type") ?? "Account";
         var records = new List<MyFormRecordViewModel>();
         try
         {
@@ -80,7 +80,8 @@ public class HomeController : Controller
                     Department = record.Department,
                     Position = record.Position,
                     StudyDate = record.StudyDate,
-                    CreatedAt = record.CreatedAt
+                    CreatedAt = record.CreatedAt,
+                    FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                 }));
             }
             else if (IsSupervisorAccount())
@@ -93,7 +94,8 @@ public class HomeController : Controller
                     Department = record.Department,
                     Position = record.Position,
                     StudyDate = record.StudyDate,
-                    CreatedAt = record.CreatedAt
+                    CreatedAt = record.CreatedAt,
+                    FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null ? "{}" : record.FormData.GetRawText()
                 }));
             }
             else
@@ -132,7 +134,7 @@ public class HomeController : Controller
                 if (record is null) return NotFound();
                 return View("FormDetails", new FormRecordDetailsViewModel
                 {
-                    Id = record.Id, Type = "Supervisor", Title = "Supervisor Validation Record", OwnerName = record.SupervisorName,
+                    Id = record.Id, Type = "Supervisor", Title = "Manager/Supervisor Validation Record", OwnerName = record.SupervisorName,
                     Department = record.Department, Position = record.Position, StudyDate = record.StudyDate,
                     CreatedAt = record.CreatedAt, FormJson = JsonSerializer.Serialize(record.FormData, new JsonSerializerOptions { WriteIndented = true })
                 });
@@ -370,8 +372,9 @@ public class HomeController : Controller
             }
         }
 
-        var html = BuildReport(model);
-        var fileName = $"Supervisor_Validation_{FileToken(model.SupervisorName)}_{model.StudyDate:yyyy-MM-dd}.html";
+        var accountRole = ReportAccountRole();
+        var html = BuildReport(model, accountRole);
+        var fileName = $"TMS_{FileToken(model.Department)}_{FileToken(accountRole)}_{FileToken(Surname(model.SupervisorName))}_{SavedDateToken()}.html";
         Response.Headers.ContentDisposition = $"inline; filename=\"{fileName}\"";
         return Content(html, "text/html; charset=utf-8");
     }
@@ -381,7 +384,7 @@ public class HomeController : Controller
         return View();
     }
 
-    private static string BuildReport(ValidationFormViewModel model)
+    private static string BuildReport(ValidationFormViewModel model, string accountRole)
     {
         static string E(string? value) => WebUtility.HtmlEncode(value ?? string.Empty);
 
@@ -393,6 +396,7 @@ public class HomeController : Controller
               <meta name="viewport" content="width=device-width, initial-scale=1">
               <title>Supervisor Validation Report</title>
               <style>
+                @page{size:legal landscape;margin:12mm}
                 body{font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#203044;background:#f2f5f9;margin:0;padding:32px}
                 main{max-width:1100px;margin:auto;background:#fff;padding:32px;border-radius:14px}
                 h1,h2{color:#163d63}h1{margin:0 0 8px}h2{margin-top:28px;border-bottom:1px solid #dbe4ed;padding-bottom:8px}
@@ -404,8 +408,8 @@ public class HomeController : Controller
               </style>
             </head>
             <body><main>
-            <h1>Supervisor Validation Form</h1>
-            <p>Completed role and activity-log validation</p>
+            <h1>Time and Motion Study: Manager/Supervisor Form</h1>
+            <h2>A. Manager/Supervisor Information</h2>
             <div class="meta">
             """);
 
@@ -413,16 +417,26 @@ public class HomeController : Controller
             html.Append("<div><span class=\"label\">").Append(E(label)).Append("</span>")
                 .Append(E(value)).Append("</div>");
 
-        Meta("Supervisor", model.SupervisorName);
+        Meta("Manager/Supervisor", model.SupervisorName);
         Meta("Department / Team", model.Department);
         Meta("Position / Role", model.Position);
         Meta("Team headcount (FTE)", model.Headcount.ToString("0.##"));
         Meta("Employees included", model.EmployeeCount.ToString());
         Meta("Study date", model.StudyDate?.ToString("yyyy-MM-dd"));
-        html.Append("</div><h2>Role / Process Validation</h2>");
+        html.Append("</div><h2>B. Role / Process Validation</h2>");
+        var averageTaskPercentage = model.Rows.Count == 0 ? 0m : model.Rows.Average(row => row.TaskPercentage);
+        var totalVolume = model.Rows.Sum(row => row.VolumePerDay);
+        var totalAverageMinutes = model.Rows.Sum(row => row.AverageMinutes);
+        var totalTaskDurationMinutes = model.Rows.Sum(row =>
+            row.StartTime.HasValue && row.EndTime.HasValue
+                ? (row.EndTime.Value.ToTimeSpan() - row.StartTime.Value.ToTimeSpan()).TotalMinutes
+                : 0d);
+        var totalTaskDurationHours = totalTaskDurationMinutes / 60;
+        var averageTeamPercentage = model.Rows.Count == 0 ? 0m : model.Rows.Average(row => row.TeamPercentage);
+        var averageReworkPercentage = model.Rows.Count == 0 ? 0m : model.Rows.Average(row => row.ReworkPercentage);
         html.Append("""
             <table><thead><tr><th>Task / Process</th><th>Task Percentage</th><th>Frequency</th>
-            <th>Volume / Day</th><th>Average Minutes/Instance</th><th>Start-End Time</th><th>Periodic Frequency</th>
+            <th>Volume</th><th>Average Minutes/Instance</th><th>Start Time</th><th>End Time</th>
             <th>Percentage of Team Performing</th><th>Consistent with Employee Log</th><th>Difference / Remarks</th><th>Main Waiting Cause</th>
             <th>Rework (Approx. % of Transactions)</th><th>Work Mode</th><th>Basis</th></tr></thead><tbody>
             """);
@@ -431,10 +445,9 @@ public class HomeController : Controller
         {
             html.Append("<tr><td>").Append(E(row.Task)).Append("</td><td>").Append(E(row.TaskPercentage.ToString("0.##"))).Append("%</td><td>")
                 .Append(E(row.Frequency)).Append("</td><td>").Append(E(row.VolumePerDay.ToString())).Append("</td><td>")
-                .Append(E(row.AverageMinutes.ToString())).Append("</td><td>")
-                .Append(E(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture))).Append(" – ")
+                .Append(E(row.AverageMinutes.ToString(CultureInfo.InvariantCulture))).Append("</td><td>")
+                .Append(E(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture))).Append("</td><td>")
                 .Append(E(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture))).Append("</td><td>")
-                .Append(E(row.PeriodicFrequency)).Append("</td><td>")
                 .Append(E(row.TeamPercentage.ToString("0.##"))).Append("%</td><td>").Append(E(row.LogMatch)).Append("</td><td>")
                 .Append(E(row.Difference)).Append("</td><td>").Append(E(row.WaitingCause))
                 .Append(row.WaitingCause == "Other (Specify)" ? ": " + E(row.OtherCause) : string.Empty)
@@ -442,7 +455,15 @@ public class HomeController : Controller
                 .Append(E(row.WorkMode)).Append("</td><td>").Append(E(row.Basis)).Append("</td></tr>");
         }
 
-        html.Append("</tbody></table><h2>Neutral Validation Questions</h2>");
+        html.Append("</tbody><tfoot><tr><th>Totals / Averages</th><td>")
+            .Append(E(averageTaskPercentage.ToString("0.##", CultureInfo.InvariantCulture))).Append("%</td><td>—</td><td>")
+            .Append(E(totalVolume.ToString(CultureInfo.InvariantCulture))).Append("</td><td>")
+            .Append(E(totalAverageMinutes.ToString(CultureInfo.InvariantCulture))).Append(" min (")
+            .Append((totalAverageMinutes / 60m).ToString("0.00", CultureInfo.InvariantCulture)).Append(" hours)</td><td colspan=\"2\">")
+            .Append(totalTaskDurationHours.ToString("0.00", CultureInfo.InvariantCulture)).Append(" hours</td><td>")
+            .Append(E(averageTeamPercentage.ToString("0.##", CultureInfo.InvariantCulture))).Append("%</td><td>—</td><td>—</td><td>—</td><td>")
+            .Append(E(averageReworkPercentage.ToString("0.##", CultureInfo.InvariantCulture))).Append("%</td><td colspan=\"2\">—</td></tr></tfoot></table>")
+            .Append("<h2>C. End-of-Day Questions</h2>");
         for (var index = 0; index < ValidationFormViewModel.Questions.Length; index++)
         {
             html.Append("<div class=\"answer\"><strong>").Append(index + 1).Append(". ")
@@ -452,14 +473,25 @@ public class HomeController : Controller
 
         html.Append("</main><p class=\"print-note\">Choose Save as PDF in the print dialog to save a PDF copy.</p>");
         html.Append("<script>window.addEventListener('load',()=>window.print());</script></body></html>");
-        return html.ToString();
+        var reportTitle = $"TMS_{FileToken(model.Department)}_{FileToken(accountRole)}_{FileToken(Surname(model.SupervisorName))}_{SavedDateToken()}";
+        return html.ToString().Replace("<title>Supervisor Validation Report</title>", $"<title>{E(reportTitle)}</title>", StringComparison.Ordinal);
     }
 
     private static string FileToken(string value)
     {
-        var token = string.Join("_", value.Split(Path.GetInvalidFileNameChars(), StringSplitOptions.RemoveEmptyEntries));
-        return string.IsNullOrWhiteSpace(token) ? "Supervisor" : token.Replace(' ', '_');
+        var token = System.Text.RegularExpressions.Regex.Replace(value.Trim(), "[^a-zA-Z0-9]+", "_").Trim('_');
+        return string.IsNullOrWhiteSpace(token) ? "Unknown" : token;
     }
+
+    private static string Surname(string value)
+    {
+        var surname = value.Trim().Split(' ', StringSplitOptions.RemoveEmptyEntries).LastOrDefault() ?? string.Empty;
+        return string.IsNullOrWhiteSpace(surname)
+            ? "Unknown"
+            : CultureInfo.InvariantCulture.TextInfo.ToTitleCase(surname.ToLowerInvariant());
+    }
+
+    private static string SavedDateToken() => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
 
     private bool GetIdentity(out Guid userId, out string accessToken)
     {
@@ -469,7 +501,8 @@ public class HomeController : Controller
 
     private bool IsEmployeeAccount() => User.FindFirstValue("account_type") == "Employee";
 
-    private bool IsSupervisorAccount() => User.FindFirstValue("account_type") == "Supervisor";
+    private bool IsSupervisorAccount() => User.FindFirstValue("account_type") is "Supervisor" or "Manager";
+    private string ReportAccountRole() => User.FindFirstValue("account_type") is "Manager" ? "Manager" : "Supervisor";
 
     private static bool TryGetEmployeeSummary(JsonElement formData, out string employeeName, out string department, out string position, out DateOnly? studyDate)
     {
@@ -495,7 +528,7 @@ public class HomeController : Controller
         if (string.IsNullOrWhiteSpace(employeeName) || string.IsNullOrWhiteSpace(department) || string.IsNullOrWhiteSpace(position)
             || string.IsNullOrWhiteSpace(immediateSupervisor)
             || !int.TryParse(workingHoursText, NumberStyles.None, CultureInfo.InvariantCulture, out var workingHours)
-            || workingHours is < 1 or > 8) return false;
+            || workingHours is < 8 or > 12) return false;
         if (!ValidationFormViewModel.DepartmentRoles.TryGetValue(department, out var validPositions) || !validPositions.Contains(position, StringComparer.Ordinal)) return false;
         if (!formData.TryGetProperty("activities", out var activities) || activities.ValueKind != JsonValueKind.Array || activities.GetArrayLength() == 0) return false;
         foreach (var activity in activities.EnumerateArray())

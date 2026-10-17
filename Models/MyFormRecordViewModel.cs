@@ -9,6 +9,7 @@ public sealed class MyFormRecordViewModel
     public string Position { get; init; } = string.Empty;
     public DateOnly? StudyDate { get; init; }
     public DateTime CreatedAt { get; init; }
+    public string FormDataJson { get; init; } = "{}";
 }
 
 public sealed class FormRecordDetailsViewModel

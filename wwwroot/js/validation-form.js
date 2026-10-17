@@ -34,6 +34,16 @@
             .replace(/(^|[ .'-])([a-z])/g, (_, separator, letter) => separator + letter.toUpperCase());
         supervisorName.setSelectionRange(start, end);
     });
+    form.addEventListener("input", event => {
+        const field = event.target;
+        if (field === supervisorName) return;
+        if (!(field instanceof HTMLTextAreaElement) &&
+            !(field instanceof HTMLInputElement && field.type === "text")) return;
+        const start = field.selectionStart;
+        const end = field.selectionEnd;
+        field.value = field.value.replace(/(^\s*|\.\s+)([a-z])/g, (_, prefix, letter) => prefix + letter.toUpperCase());
+        field.setSelectionRange(start, end);
+    });
 
     const headcount = document.querySelector(".headcount-input");
     const validateHeadcount = () => {
@@ -58,41 +68,30 @@
         });
     });
 
+    const placeholderOption = label => {
+        const option = new Option(label, "", true, true);
+        option.disabled = true;
+        option.hidden = true;
+        return option;
+    };
     const selectOptions = (name, values) =>
         `<select name="Rows[INDEX].${name}" id="Rows_INDEX__${name}" class="${name === "WaitingCause" ? "waiting-cause" : ""}" required aria-label="${name}">` +
-        `<option value="">Choose ${name.toLowerCase()}</option>${values.map(([label, value]) => `<option value="${value}">${label}</option>`).join("")}</select>`;
-
-    const timeField = (name, label) => {
-        const hours = Array.from({ length: 12 }, (_, index) => {
-            const hour = index + 1;
-            return `<option value="${hour}">${String(hour).padStart(2, "0")}</option>`;
-        }).join("");
-        const minutes = Array.from({ length: 60 }, (_, minute) =>
-            `<option value="${minute}">${String(minute).padStart(2, "0")}</option>`).join("");
-
-        return `<span class="time-period-label">${label}</span>
-            <div class="time-parts">
-                <select class="time-hour" aria-label="${label} hour" required><option value=""></option>${hours}</select>
-                <span aria-hidden="true">:</span>
-                <select class="time-minute" aria-label="${label} minute" required><option value=""></option>${minutes}</select>
-                <select class="time-meridiem" aria-label="${label} AM or PM" required><option value=""></option><option value="AM">AM</option><option value="PM">PM</option></select>
-            </div>`;
-    };
+        `<option value="" disabled selected hidden>Choose ${name.toLowerCase()}</option>${values.map(([label, value]) => `<option value="${value}">${label}</option>`).join("")}</select>`;
 
     const timeRange = () =>
-        `<div class="time-range-editor" data-time-range>
-            ${timeField("StartTime", "Start")}
-            ${timeField("EndTime", "End")}
-            <input type="hidden" name="Rows[INDEX].StartTime" id="Rows_INDEX__StartTime" class="time-value">
-            <input type="hidden" name="Rows[INDEX].EndTime" id="Rows_INDEX__EndTime" class="time-value">
-        </div><span class="field-error" data-time-error></span>`;
+        '<td><div class="time-range-editor" data-time-range><label class="time-period-label" for="Rows_INDEX__StartTimePicker">Start</label>' +
+            '<input id="Rows_INDEX__StartTimePicker" class="time-picker" type="time" step="60" aria-label="Start time" required>' +
+            '<input type="hidden" name="Rows[INDEX].StartTime" id="Rows_INDEX__StartTime" class="time-value"></div></td>' +
+        '<td><div class="time-range-editor" data-time-range><label class="time-period-label" for="Rows_INDEX__EndTimePicker">End</label>' +
+            '<input id="Rows_INDEX__EndTimePicker" class="time-picker" type="time" step="60" aria-label="End time" required>' +
+            '<input type="hidden" name="Rows[INDEX].EndTime" id="Rows_INDEX__EndTime" class="time-value"></div>' +
+            '<span class="field-error" data-time-error></span></td>';
 
     const percentInput = (name, label, min) =>
         `<div class="input-suffix compact-suffix"><input type="number" name="Rows[INDEX].${name}" id="Rows_INDEX__${name}" min="${min}" max="100" step="0.01" required aria-label="${label}" ><span>%</span></div>`;
 
     function rowMarkup(index) {
-        const frequencies = [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"]];
-        const periodic = [["Weekly", "Weekly"], ["Monthly", "Monthly"]];
+        const frequencies = [["Daily", "Daily"], ["Weekly", "Weekly"], ["Monthly", "Monthly"], ["Quarterly", "Quarterly"]];
         const yesNo = [["Yes", "Yes"], ["No", "No"]];
         const causes = [
             ["Approval", "Approval"],
@@ -106,13 +105,12 @@
         const bases = [["System Report", "System Report"], ["Observed", "Observed"], ["Estimate", "Estimate"]];
 
         return `<tr class="task-row">
-            <td><select name="Rows[INDEX].Task" id="Rows_INDEX__Task" class="core-task" required aria-label="Task or process"><option value=""></option></select></td>
+            <td><select name="Rows[INDEX].Task" id="Rows_INDEX__Task" class="core-task" required aria-label="Task or process"><option value="" disabled selected hidden>Choose a task or process</option></select></td>
             <td>${percentInput("TaskPercentage", "Task percentage", "1")}</td>
             <td>${selectOptions("Frequency", frequencies)}</td>
-            <td><input type="number" name="Rows[INDEX].VolumePerDay" id="Rows_INDEX__VolumePerDay" min="1" step="1" required aria-label="Volume per day" ></td>
+            <td><input type="number" name="Rows[INDEX].VolumePerDay" id="Rows_INDEX__VolumePerDay" min="1" step="1" placeholder="e.g., 100" required aria-label="Volume" ></td>
             <td><input type="number" name="Rows[INDEX].AverageMinutes" id="Rows_INDEX__AverageMinutes" min="1" step="1" required aria-label="Average minutes per instance" ></td>
-            <td>${timeRange()}</td>
-            <td>${selectOptions("PeriodicFrequency", periodic)}</td>
+            ${timeRange()}
             <td>${percentInput("TeamPercentage", "Percentage of team performing", "1")}</td>
             <td>${selectOptions("LogMatch", yesNo)}</td>
             <td><input name="Rows[INDEX].Difference" id="Rows_INDEX__Difference" maxlength="1000" required aria-label="Difference or remarks" placeholder="Add a remark"></td>
@@ -124,10 +122,24 @@
         </tr>`.replaceAll("INDEX", String(index));
     }
 
+    function setRowPlaceholders(row) {
+        const placeholders = {
+            TaskPercentage: "e.g., 25",
+            VolumePerDay: "e.g., 100",
+            AverageMinutes: "e.g., 5",
+            TeamPercentage: "e.g., 50",
+            ReworkPercentage: "e.g., 5"
+        };
+        for (const field of row.querySelectorAll("input")) {
+            const property = field.name.split(".").at(-1);
+            if (placeholders[property]) field.placeholder = placeholders[property];
+        }
+    }
+
     function updateRoles() {
         const selectedRoles = [...(roleMap[department.value] || [])].sort((a, b) => a.localeCompare(b));
         const savedPosition = position.dataset.selectedPosition || "";
-        position.replaceChildren(new Option("Choose a position or role", ""));
+        position.replaceChildren(placeholderOption("Choose a position or role"));
         selectedRoles.forEach(role => position.add(new Option(role, role)));
         position.value = selectedRoles.includes(savedPosition) ? savedPosition : "";
         position.dataset.selectedPosition = "";
@@ -139,7 +151,7 @@
         const tasks = catalogEntry?.tasks || (taskCatalogLoaded ? ["Other task (describe in remarks)"] : []);
         for (const select of form.querySelectorAll(".core-task")) {
             const oldValue = select.value || select.dataset.savedTask || "";
-            select.replaceChildren(new Option("Choose a task or process", ""));
+            select.replaceChildren(placeholderOption("Choose a task or process"));
             const options = [...tasks];
             if (taskCatalogUnavailable && oldValue && !options.includes(oldValue)) options.unshift(oldValue);
             options.forEach(task => select.add(new Option(task, task)));
@@ -183,9 +195,9 @@
             : "—";
         document.getElementById("totalTaskPercent").textContent = average(taskPercents);
         document.getElementById("totalVolume").textContent = hasVolume ? String(volume) : "";
-        document.getElementById("totalMinutes").textContent = hasMinutes ? `${minutes} min (${(minutes / 60).toFixed(3)} hours)` : "";
+        document.getElementById("totalMinutes").textContent = hasMinutes ? `${minutes} min (${(minutes / 60).toFixed(2)} hours)` : "";
         const durationHours = taskDurationMinutes / 60;
-        const hoursLabel = durationHours.toFixed(2).replace(/\.?0+$/, "");
+        const hoursLabel = durationHours.toFixed(2);
         document.getElementById("totalTaskDuration").textContent = hasTaskDuration ? `${hoursLabel} ${durationHours === 1 ? "Hour" : "Hours"}` : "";
         document.getElementById("averageTeamPercent").textContent = average(teamPercents);
         document.getElementById("averageReworkPercent").textContent = average(reworkPercents);
@@ -214,6 +226,7 @@
     document.getElementById("addRow").addEventListener("click", () => {
         const index = rows.querySelectorAll(".task-row").length;
         rows.insertAdjacentHTML("beforeend", rowMarkup(index));
+        setRowPlaceholders(rows.lastElementChild);
         updateTaskChoices();
         updateTotals();
         rows.lastElementChild.querySelector(".core-task").focus();
@@ -306,80 +319,21 @@
         }, 10000);
     }
 
-    function csvCell(value) {
-        let text = String(value ?? "");
-        if (/^[\t\r ]*[=+\-@]/.test(text)) text = `'${text}`;
-        return `"${text.replaceAll('"', '""')}"`;
+    let highlightInvalidFields = false;
+    function updateInvalidFieldStyles() {
+        if (!highlightInvalidFields) return;
+        for (const field of form.querySelectorAll("input, select, textarea")) {
+            if (field.type === "hidden") continue;
+            const invalid = field.willValidate && !field.validity.valid;
+            field.classList.toggle("invalid-field", invalid);
+            field.closest(".input-suffix")?.classList.toggle("invalid-field", invalid);
+        }
     }
-
-    function downloadCsv() {
-        const headers = [
-            "Record Type", "Supervisor Name", "Department / Team", "Position / Role", "Team Headcount (FTE)",
-            "Employees Included", "Study Date", "Task / Process", "Task Percentage", "Frequency", "Volume / Day",
-            "Average Minutes / Instance", "Start Time", "End Time", "Periodic Frequency", "Percentage of Team Performing",
-            "Consistent with Employee Log", "Difference / Remarks", "Main Waiting Cause", "Other Cause",
-            "Rework (% of Transactions)", "Work Mode", "Basis", "Question", "Response"
-        ];
-        const metadata = [
-            document.getElementById("SupervisorName").value,
-            document.getElementById("Department").value,
-            document.getElementById("Position").value,
-            document.getElementById("Headcount").value,
-            document.getElementById("EmployeeCount").value,
-            document.getElementById("StudyDate").value
-        ];
-        const records = [headers];
-
-        for (const row of rows.querySelectorAll(".task-row")) {
-            const value = name => {
-                const field = row.querySelector(`[name$=".${name}"]`);
-                return field?.value || (name === "Task" ? field?.dataset.savedTask : "") || "";
-            };
-            records.push([
-                "Task", ...metadata, value("Task"), value("TaskPercentage"), value("Frequency"), value("VolumePerDay"),
-                value("AverageMinutes"), value("StartTime"), value("EndTime"), value("PeriodicFrequency"),
-                value("TeamPercentage"), value("LogMatch"), value("Difference"), value("WaitingCause"),
-                value("OtherCause"), value("ReworkPercentage"), value("WorkMode"), value("Basis"), "", ""
-            ]);
-        }
-
-        form.querySelectorAll('[name^="Answers["]').forEach((field, index) => {
-            if (!field.name.endsWith(".Response")) return;
-            records.push([
-                "Question", ...metadata, ...Array(16).fill(""),
-                field.labels?.[0]?.textContent?.trim() || `Question ${index + 1}`, field.value
-            ]);
-        });
-
-        const csv = "\uFEFF" + records.map(record => record.map(csvCell).join(",")).join("\r\n");
-        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-        const link = document.createElement("a");
-        const supervisor = metadata[0].trim().replace(/[^a-z0-9_-]+/gi, "_").replace(/^_+|_+$/g, "") || "Supervisor";
-        link.href = URL.createObjectURL(blob);
-        link.download = `Supervisor_Validation_${supervisor}_${metadata[5] || ""}.csv`;
-        document.body.append(link);
-        link.click();
-        link.remove();
-        setTimeout(() => URL.revokeObjectURL(link.href), 0);
-    }
-
-    const saveCsvButton = document.getElementById("saveCsvButton");
-    saveCsvButton.addEventListener("click", () => {
-        for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
-        if (form.querySelector(".core-task:disabled")) {
-            showSaveMessage("Task choices are still loading. Please wait a moment, then save again.");
-            return;
-        }
-        rows.querySelectorAll('input[type="number"][name$="Percentage"]').forEach(field => validatePercentageInput(field, true));
-        if (!form.checkValidity()) {
-            showSaveMessage("Please fill all fields");
-            validationSummary.focus();
-            return;
-        }
-        downloadCsv();
-    });
+    form.addEventListener("input", updateInvalidFieldStyles);
+    form.addEventListener("change", updateInvalidFieldStyles);
 
     form.addEventListener("submit", event => {
+        highlightInvalidFields = true;
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
         if (form.querySelector(".core-task:disabled")) {
             event.preventDefault();
@@ -387,6 +341,7 @@
             return;
         }
         rows.querySelectorAll('input[type="number"][name$="Percentage"]').forEach(field => validatePercentageInput(field, true));
+        updateInvalidFieldStyles();
         if (form.checkValidity()) return;
         event.preventDefault();
         const summary = form.querySelector(".validation-summary");
@@ -457,25 +412,16 @@
     }
 
     function syncTimeRange(row) {
-        const editor = row.querySelector("[data-time-range]");
-        if (!editor) return;
-
-        const starts = [...editor.querySelectorAll(".time-hour, .time-minute, .time-meridiem")].slice(0, 3);
-        const ends = [...editor.querySelectorAll(".time-hour, .time-minute, .time-meridiem")].slice(3);
-        const to24Hour = ([hourField, minuteField, meridiemField]) => {
-            if (!hourField.value || minuteField.value === "" || !meridiemField.value) return "";
-            let hour = Number(hourField.value) % 12;
-            if (meridiemField.value === "PM") hour += 12;
-            return `${String(hour).padStart(2, "0")}:${String(minuteField.value).padStart(2, "0")}`;
-        };
-
-        const startValue = to24Hour(starts);
-        const endValue = to24Hour(ends);
-        const values = editor.querySelectorAll(".time-value");
+        const pickers = [...row.querySelectorAll(".time-picker")];
+        if (pickers.length !== 2) return;
+        const startValue = pickers[0]?.value || "";
+        const endValue = pickers[1]?.value || "";
+        const values = row.querySelectorAll(".time-value");
+        if (values.length !== 2) return;
         values[0].value = startValue;
         values[1].value = endValue;
 
-        const endInput = ends[0];
+        const endInput = pickers[1];
         const error = row.querySelector("[data-time-error]");
         const invalidRange = Boolean(startValue && endValue && endValue <= startValue);
         endInput.setCustomValidity(invalidRange ? "End time must be later than start time." : "");
@@ -483,24 +429,19 @@
     }
 
     function initializeTimeRange(row) {
-        const editor = row.querySelector("[data-time-range]");
-        if (!editor) return;
-        const values = [...editor.querySelectorAll(".time-value")];
-        const controls = [...editor.querySelectorAll(".time-hour, .time-minute, .time-meridiem")];
+        const values = [...row.querySelectorAll(".time-value")];
+        const pickers = [...row.querySelectorAll(".time-picker")];
+        if (values.length !== 2 || pickers.length !== 2) return;
 
         values.forEach((input, index) => {
             const match = /^(\d{2}):(\d{2})/.exec(input.value);
             if (!match) return;
-            const hour24 = Number(match[1]);
-            const hour12 = hour24 % 12 || 12;
-            const offset = index * 3;
-            controls[offset].value = String(hour12);
-            controls[offset + 1].value = String(Number(match[2]));
-            controls[offset + 2].value = hour24 >= 12 ? "PM" : "AM";
+            pickers[index].value = match[1] + ":" + match[2];
         });
     }
 
     for (const row of rows.querySelectorAll(".task-row")) initializeTimeRange(row);
+    for (const row of rows.querySelectorAll(".task-row")) setRowPlaceholders(row);
     for (const row of rows.querySelectorAll(".task-row")) syncOtherCause(row);
     for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
     rows.querySelectorAll(".core-task").forEach(select => select.disabled = true);

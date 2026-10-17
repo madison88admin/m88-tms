@@ -58,50 +58,75 @@
                 <p class="auth-switch">Don't have a registration yet? <a asp-controller="Auth"
                                                                              asp-action="Register">Register here</a></p>
                 </section>
-            <aside class="auth-login-message" aria-label="Workspace introduction">
-                <p class="auth-login-message-kicker">See the work. Find the insight.</p>
-                <h2><span>Time and Motion</span><span>Study</span></h2>
-                <p>Every workday has a story. Discover where time goes, spot delays, and find better ways to work—one task at a time.</p>
-            </aside>
-            </section>
-
-            <aside class="auth-aside auth-study-info" aria-labelledby="study-heading">
-                <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
-                    <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
-                         srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
-                </a>
-                <div class="auth-aside-copy">
-                    <p class="auth-aside-kicker">Employee &amp; Supervisor Workspace</p>
-                    <h1 id="study-heading">Time and Motion Study</h1>
-                    <p class="auth-aside-description">A structured view of daily work activities, time spent on tasks,
-                        workload, delays, and rework.</p>
-
-                        <section class="auth-study-section" aria-labelledby="study-background-heading">
-                            <h2 id="study-background-heading">Background</h2>
-                            <ul>
-                                <li>Captures actual day-to-day work activities</li>
-                                <li>Records time spent, workload, delays, and rework</li>
-                                <li>Combines employee inputs with supervisor validation</li>
-                            </ul>
-                        </section>
-                        <section class="auth-study-section" aria-labelledby="study-purpose-heading">
-                            <h2 id="study-purpose-heading">Purpose</h2>
-                            <ul>
-                                <li>Understand how work is performed</li>
-                                <li>Measure workload and time allocation</li>
-                                <li>Identify process improvement opportunities</li>
-                                <li>Support capacity and resource planning</li>
-                            </ul>
-                        </section>
-                        <p class="auth-study-support">This information helps employees and supervisors understand work
-                            processes, review time allocation, identify improvement opportunities, and support resource
-                            planning.</p>
-                        </div>
-                        <p class="auth-aside-foot">© Madison88. All rights reserved.</p>
+                <aside class="auth-login-message" aria-label="Workspace introduction">
+                    <p class="auth-login-message-kicker">Time &amp; Motion Study</p>
+                    <h2><span>See the work.</span><span>Find the insight.</span></h2>
+                    <p class="auth-login-message-description">Every workday tells a story. Discover where time goes,
+                        identify workflow delays, and find better ways to work.</p>
+                        <ul class="auth-login-benefits" aria-label="What you can do">
+                            <li>
+                                <svg viewBox="0 0 32 32" aria-hidden="true">
+                                    <circle cx="16" cy="16" r="12" />
+                                    <path d="M16 8v8l5 3" />
+                                </svg>
+                                <span>Track task duration</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 32 32" aria-hidden="true">
+                                    <path d="M5 25h22M8 22v-7h4v7m4 0V9h4v13m4 0V5h4v17" />
+                                </svg>
+                                <span>Identify delays</span>
+                            </li>
+                            <li>
+                                <svg viewBox="0 0 32 32" aria-hidden="true">
+                                    <circle cx="15" cy="17" r="11" />
+                                    <circle cx="15" cy="17" r="6" />
+                                    <circle cx="15" cy="17" r="1.5" />
+                                    <path d="m16 16 10-10m-6 0h6v6" />
+                                </svg>
+                                <span>Improve efficiency</span>
+                            </li>
+                        </ul>
                     </aside>
-                </main>
-                <script src="~/js/auth-landing.js" asp-append-version="true"></script>
-                <script src="~/js/button-feedback.js" asp-append-version="true"></script>
-            </body>
+                </section>
 
-        </html>
+                <aside class="auth-aside auth-study-info" aria-labelledby="study-heading">
+                    <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+                        <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
+                             srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
+                    </a>
+                    <div class="auth-aside-copy">
+                        <p class="auth-aside-kicker">Employee &amp; Supervisor Workspace</p>
+                        <h1 id="study-heading">Time and Motion Study</h1>
+                        <p class="auth-aside-description">A structured view of daily work activities, time spent on tasks,
+                            workload, delays, and rework.</p>
+
+                            <section class="auth-study-section" aria-labelledby="study-background-heading">
+                                <h2 id="study-background-heading">Background</h2>
+                                <ul>
+                                    <li>Captures actual day-to-day work activities</li>
+                                    <li>Records time spent, workload, delays, and rework</li>
+                                    <li>Combines employee inputs with supervisor validation</li>
+                                </ul>
+                            </section>
+                            <section class="auth-study-section" aria-labelledby="study-purpose-heading">
+                                <h2 id="study-purpose-heading">Purpose</h2>
+                                <ul>
+                                    <li>Understand how work is performed</li>
+                                    <li>Measure workload and time allocation</li>
+                                    <li>Identify process improvement opportunities</li>
+                                    <li>Support capacity and resource planning</li>
+                                </ul>
+                            </section>
+                            <p class="auth-study-support">This information helps employees and supervisors understand work
+                                processes, review time allocation, identify improvement opportunities, and support resource
+                                planning.</p>
+                            </div>
+                            <p class="auth-aside-foot">© Madison88. All rights reserved.</p>
+                        </aside>
+                    </main>
+                    <script src="~/js/auth-landing.js" asp-append-version="true"></script>
+                    <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+                </body>
+
+            </html>

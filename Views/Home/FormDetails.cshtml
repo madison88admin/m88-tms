@@ -18,7 +18,7 @@
     <main class="records-page">
         <header class="records-header">
             <div>
-                <p class="eyebrow">@Model.Type.ToUpperInvariant() FORM</p>
+                <p class="eyebrow">@(Model.Type == "Employee" ? "EMPLOYEE" : "MANAGER/SUPERVISOR") FORM</p>
                 <h1>@Model.Title</h1>
                 <p>Saved @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
             </div>
@@ -33,7 +33,7 @@
             <h2>Form Information</h2>
             <dl class="record-metadata">
                 <div>
-                    <dt>@(Model.Type == "Employee" ? "Employee" : "Supervisor")</dt>
+                    <dt>@(Model.Type == "Employee" ? "Employee" : "Manager/Supervisor")</dt>
                     <dd>@Model.OwnerName</dd>
                 </div>
                 <div>
