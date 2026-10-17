@@ -15,11 +15,53 @@
     const form = document.querySelector("[data-registration-form]");
     const sendButton = document.querySelector("[data-send-code]");
     const status = document.querySelector("[data-code-status]");
-    if (!form || !sendButton || !status) return;
+    if (!form) return;
+
+    const email = form.querySelector('input[type="email"]');
+    const emailError = form.querySelector("[data-email-error]");
+    if (!email || !emailError) return;
+
+    let emailCheckSequence = 0;
+    email.addEventListener("input", () => {
+        emailCheckSequence++;
+        emailError.textContent = "";
+        email.removeAttribute("aria-invalid");
+    });
+    email.addEventListener("blur", async () => {
+        if (!email.value.trim() || !email.validity.valid) return;
+
+        const sequence = ++emailCheckSequence;
+        const checkedEmail = email.value.trim();
+        const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
+        if (!token) return;
+
+        try {
+            const response = await fetch(form.dataset.checkEmailUrl, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/x-www-form-urlencoded",
+                    "RequestVerificationToken": token
+                },
+                body: new URLSearchParams({ Email: checkedEmail })
+            });
+            const result = await response.json();
+            if (sequence !== emailCheckSequence || email.value.trim().toLowerCase() !== checkedEmail.toLowerCase()) return;
+            if (response.ok && result.exists) {
+                emailError.textContent = result.message;
+                email.setAttribute("aria-invalid", "true");
+            } else if (!response.ok) {
+                emailError.textContent = result.message || "Could not check this email right now. Please try again.";
+            }
+        } catch {
+            if (sequence === emailCheckSequence)
+                emailError.textContent = "Could not check this email right now. Please try again.";
+        }
+    });
+
+    if (!sendButton || !status) return;
 
     let cooldownTimer;
     sendButton.addEventListener("click", async () => {
-        const email = form.querySelector('input[type="email"]');
         if (!email.reportValidity()) {
             email.focus();
             return;

@@ -371,6 +371,30 @@ body.auth-landing {
     background-size: cover;
 }
 
+.auth-register .auth-logo-link { align-self: flex-end; }
+.auth-register .auth-logo { width: clamp(205px, 23vw, 285px); filter: brightness(0) invert(1) drop-shadow(0 2px 5px rgba(0, 0, 0, .6)); }
+
+.auth-landing.auth-register .auth-layout { display: block; min-height: 100vh; }
+.auth-landing.auth-register .auth-stage {
+    position: relative;
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    padding: 36px 20px 64px;
+    background: linear-gradient(135deg, rgba(14, 47, 74, .72), rgba(12, 43, 68, .5)),
+        url("https://madison88.com/wp-content/uploads/2024/11/Scenic-Mountain-Background-2-scaled.jpg") center / cover;
+}
+.auth-register .auth-aside { display: none; }
+.auth-landing.auth-register .auth-stage > .auth-logo-link {
+    position: absolute;
+    top: clamp(20px, 4vw, 42px);
+    right: clamp(20px, 4vw, 48px);
+}
+.auth-register .auth-register-card { background: #fff; }
+
 .auth-logo-link { position: relative; z-index: 1; display: inline-flex; border-radius: 8px; }
 .auth-logo { display: block; width: clamp(220px, 25vw, 330px); height: auto; border-radius: 8px; }
 .auth-landing .auth-aside-copy { position: relative; z-index: 1; max-width: 520px; padding: 40px 0; }
@@ -425,6 +449,10 @@ body.auth-landing {
     .auth-landing .auth-stage { min-height: 0; padding: 22px 18px 56px; }
 }
 
+@media (max-width: 900px) {
+    .auth-register .auth-logo { width: min(230px, 65vw); }
+}
+
 @media (max-width: 420px) {
     .auth-landing .auth-form-card { padding: 24px 20px; }
     .auth-landing .auth-form-description { margin-bottom: 22px; }
@@ -461,7 +489,12 @@ body.auth-landing {
     color: #fff;
 }
 
-.auth-login .auth-study-info .auth-logo-link { align-self: flex-end; }
+.auth-login .auth-study-info .auth-logo-link {
+    position: absolute;
+    top: clamp(20px, 4vw, 42px);
+    right: clamp(20px, 4vw, 48px);
+    align-self: auto;
+}
 .auth-login .auth-study-info .auth-logo { width: clamp(205px, 23vw, 285px); filter: brightness(0) invert(1) drop-shadow(0 2px 5px rgba(0, 0, 0, .6)); }
 .auth-login .auth-study-info .auth-aside-copy {
     width: 100%;
@@ -523,6 +556,143 @@ body.auth-landing {
     .auth-login .auth-study-info h1 { font-size: clamp(32px, 8vw, 42px); }
     .auth-login .auth-study-info .auth-aside-foot { display: block; }
     .auth-login .auth-stage-foot { bottom: 17px; }
+}
+
+.auth-landing.auth-login .auth-layout { display: block; min-height: 100vh; }
+.auth-landing.auth-login .auth-stage {
+    position: relative;
+    display: flex;
+    min-height: 100vh;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 36px 20px 64px;
+    background: linear-gradient(135deg, rgba(8, 38, 58, .76), rgba(12, 60, 83, .58)),
+        url("https://madison88.com/wp-content/uploads/2024/11/Scenic-Mountain-Background-2-scaled.jpg") center / cover no-repeat;
+}
+.auth-login .auth-study-info { display: none; }
+.auth-landing.auth-login .auth-stage > .auth-logo-link {
+    position: absolute;
+    top: clamp(20px, 4vw, 42px);
+    right: clamp(20px, 4vw, 48px);
+    left: auto;
+}
+.auth-landing.auth-login .auth-logo { filter: brightness(0) invert(1) drop-shadow(0 2px 5px rgba(0, 0, 0, .6)); }
+.auth-landing.auth-login .auth-form-card { background: #fff; }
+
+/* Login composition */
+.auth-landing.auth-login .auth-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 430px) minmax(300px, 440px);
+    align-content: center;
+    justify-content: center;
+    gap: clamp(40px, 6vw, 88px);
+    padding: 112px 40px 72px;
+}
+.auth-landing.auth-login .auth-form-card {
+    width: 100%;
+    margin: 0;
+    padding: clamp(30px, 4vw, 46px);
+    border: 1px solid rgba(215, 225, 233, .95);
+    border-radius: 14px;
+    box-shadow: 0 24px 70px rgba(5, 23, 38, .24);
+}
+.auth-landing.auth-login .auth-login-message {
+    align-self: center;
+    width: auto;
+    margin: 0;
+    padding: 10px 0;
+}
+.auth-landing.auth-login .auth-login-message h2 {
+    max-width: 440px;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: clamp(42px, 4.2vw, 56px);
+    font-weight: 700;
+    letter-spacing: -.045em;
+    line-height: 1.02;
+    text-shadow: 0 3px 18px rgba(4, 22, 34, .28);
+}
+.auth-landing.auth-login .auth-login-message > p:last-child {
+    max-width: 360px;
+    margin-top: 22px;
+    color: rgba(255, 255, 255, .94);
+    font-size: 17px;
+    line-height: 1.65;
+    text-shadow: 0 2px 12px rgba(4, 22, 34, .3);
+}
+.auth-landing.auth-login .auth-stage > .auth-logo-link {
+    top: 30px;
+    right: clamp(24px, 5vw, 72px);
+}
+
+@media (max-width: 900px) {
+    .auth-landing.auth-login .auth-stage {
+        grid-template-columns: minmax(0, 430px);
+        gap: 28px;
+        padding: 110px 24px 76px;
+    }
+    .auth-landing.auth-login .auth-login-message { width: min(430px, 100%); }
+    .auth-landing.auth-login .auth-login-message h2 { font-size: clamp(42px, 8vw, 56px); }
+    .auth-landing.auth-login .auth-login-message > p:last-child { margin-top: 14px; font-size: 15px; }
+}
+
+@media (max-width: 520px) {
+    .auth-landing.auth-login .auth-stage { gap: 22px; padding: 96px 16px 28px; }
+    .auth-landing.auth-login .auth-form-card { padding: 26px 22px; }
+    .auth-landing.auth-login .auth-login-message h2 { font-size: clamp(38px, 10vw, 48px); }
+    .auth-landing.auth-login .auth-stage-foot { position: static; margin-top: 2px; color: rgba(255, 255, 255, .8); }
+    .auth-landing.auth-login .auth-stage > .auth-logo-link { top: 20px; right: 16px; }
+    .auth-landing.auth-login .auth-logo { width: min(190px, 52vw); }
+}
+.auth-landing.auth-login .auth-login-message {
+    display: block;
+    width: clamp(280px, 30vw, 400px);
+    min-height: 0;
+    margin-left: clamp(24px, 5vw, 72px);
+    padding: 0;
+    overflow: visible;
+    background: transparent;
+    color: #fff;
+}
+.auth-landing.auth-login .auth-login-message-kicker {
+    margin: 0 0 16px;
+    color: #c8e2ec;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: .16em;
+    line-height: 1.4;
+    text-transform: uppercase;
+    text-shadow: 0 2px 12px rgba(4, 22, 34, .3);
+}
+.auth-login-message-kicker { margin: 0 0 14px; color: #fff; font-size: 11px; font-weight: 700; letter-spacing: .13em; text-transform: uppercase; }
+.auth-landing.auth-login .auth-login-message h2 { margin: 0; color: #fff; font-size: clamp(38px, 4vw, 58px); font-weight: 650; letter-spacing: -.045em; line-height: 1.04; }
+.auth-landing.auth-login .auth-login-message h2 span { display: block; white-space: nowrap; }
+.auth-landing.auth-login .auth-login-message > p:last-child { max-width: 340px; margin: 18px 0 0; color: #fff; font-size: 15px; line-height: 1.7; }
+
+@media (max-width: 800px) {
+    .auth-landing.auth-login .auth-stage { flex-direction: column; gap: 20px; padding-right: 18px; padding-left: 18px; }
+    .auth-landing.auth-login .auth-form-card { width: min(100%, 360px); margin: 0; }
+    .auth-landing.auth-login .auth-login-message { width: min(400px, 100%); margin-left: 0; }
+}
+
+@media (max-width: 620px) {
+    .auth-landing.auth-login .auth-stage { flex-direction: column; gap: 24px; }
+    .auth-landing.auth-login .auth-form-card { width: min(100%, 430px); margin: 0 auto; }
+    .auth-landing.auth-login .auth-login-message { width: min(430px, 100%); }
+}
+
+@media (min-width: 901px) {
+    .auth-landing.auth-login .auth-stage { flex-direction: row; gap: clamp(32px, 5vw, 72px); }
+    .auth-landing.auth-login .auth-login-message {
+        position: static;
+        width: clamp(280px, 30vw, 400px);
+        margin: 0;
+        transform: none;
+    }
+}
+
+@media (max-width: 900px) {
+    .auth-landing.auth-login .auth-stage > .auth-logo-link { right: 20px; left: auto; }
 }
 
 .records-page { width: min(1280px, calc(100% - 48px)); margin: 38px auto 64px; }

@@ -18,6 +18,10 @@
 <body class="auth-landing auth-login">
     <main class="auth-layout">
         <section class="auth-stage" aria-label="Account login">
+            <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+                <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
+                     srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
+            </a>
             <section class="auth-form-card" aria-labelledby="login-heading">
                 <p class="auth-form-eyebrow">Madison88 Workspace</p>
                 <h1 id="login-heading">Login</h1>
@@ -54,6 +58,11 @@
                 <p class="auth-switch">Don't have a registration yet? <a asp-controller="Auth"
                                                                              asp-action="Register">Register here</a></p>
                 </section>
+            <aside class="auth-login-message" aria-label="Workspace introduction">
+                <p class="auth-login-message-kicker">See the work. Find the insight.</p>
+                <h2><span>Time and Motion</span><span>Study</span></h2>
+                <p>Every workday has a story. Discover where time goes, spot delays, and find better ways to work—one task at a time.</p>
+            </aside>
             </section>
 
             <aside class="auth-aside auth-study-info" aria-labelledby="study-heading">

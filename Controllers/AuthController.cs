@@ -100,6 +100,39 @@ public sealed class AuthController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("otp")]
+    public async Task<IActionResult> CheckRegistrationEmail([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Enter a valid email address." });
+
+        try
+        {
+            var exists = await auth.AccountExistsAsync(model.Email, cancellationToken);
+            return Ok(new
+            {
+                exists,
+                message = exists ? "An account with this email is already registered." : string.Empty
+            });
+        }
+        catch (SupabaseAuthException exception)
+        {
+            logger.LogWarning("Registration email lookup failed with HTTP status {StatusCode}.", exception.StatusCode);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Could not check this email right now. Please try again." });
+        }
+        catch (HttpRequestException)
+        {
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Could not check this email right now. Please try again." });
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Registration email lookup configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new { message = "Email validation is temporarily unavailable." });
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("otp")]
     public async Task<IActionResult> SendRegistrationCode([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -107,6 +140,9 @@ public sealed class AuthController(
 
         try
         {
+            if (await auth.AccountExistsAsync(model.Email, cancellationToken))
+                return Conflict(new { message = "An account with this email is already registered." });
+
             await emailVerification.SendCodeAsync(model.Email, cancellationToken);
             return Ok(new { message = "A verification code has been sent to your email address.", retryAfterSeconds = 60 });
         }
@@ -146,6 +182,12 @@ public sealed class AuthController(
 
         try
         {
+            if (await auth.AccountExistsAsync(model.Email, cancellationToken))
+            {
+                ModelState.AddModelError(nameof(model.Email), "An account with this email is already registered.");
+                return View(model);
+            }
+
             var result = await emailVerification.VerifyCodeAsync(model.Email, model.Code, cancellationToken);
             if (result != OtpVerificationResult.Verified)
             {

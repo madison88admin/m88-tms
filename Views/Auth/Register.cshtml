@@ -18,6 +18,10 @@
 <body class="auth-landing auth-register">
     <main class="auth-layout">
         <section class="auth-stage" aria-label="Account registration">
+            <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+                <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
+                     srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
+            </a>
             <section class="auth-form-card auth-register-card" aria-labelledby="register-heading">
                 <p class="auth-form-eyebrow">Madison88 Workspace</p>
                 <h1 id="register-heading">Register</h1>
@@ -26,14 +30,15 @@
                 <div asp-validation-summary="ModelOnly" class="auth-errors" role="alert"></div>
 
                 <form asp-controller="Auth" asp-action="Register" method="post" data-registration-form
-                      data-send-code-url="@Url.Action("SendRegistrationCode", "Auth")">
+                      data-send-code-url="@Url.Action("SendRegistrationCode", "Auth")"
+                      data-check-email-url="@Url.Action("CheckRegistrationEmail", "Auth")">
                     @Html.AntiForgeryToken()
                     <div class="auth-fields">
                         <div class="field">
                             <label asp-for="Email">Email</label>
                             <input asp-for="Email" type="email" autocomplete="email"
                                    placeholder="Enter your email address" required />
-                            <span asp-validation-for="Email" class="field-error"></span>
+                            <span asp-validation-for="Email" class="field-error" data-email-error role="alert"></span>
                         </div>
                         <div class="field">
                             <label asp-for="Role">Account Type</label>
