@@ -30,6 +30,22 @@ Supabase__ServiceRoleKey
 
 Password login requires email/password sign-in to be enabled for the Supabase project. Account registration checks use the Supabase Auth admin user list, not the presence of a Microsoft 365 mailbox.
 
+## Password recovery
+
+Password reset emails are sent by Supabase Auth. Add each deployed reset URL to **Authentication → URL Configuration → Redirect URLs**, for example `https://your-domain.example/Auth/ResetPassword`. For local development, add `http://localhost:5167/Auth/ResetPassword` and/or `https://localhost:7097/Auth/ResetPassword`. The app sends the configured absolute reset URL as Supabase's `redirect_to`; Supabase rejects redirects that are not allowlisted.
+
+Set `PasswordRecovery:PublicBaseUrl` to the public site origin (for example, `https://your-domain.example`) in production. The app intentionally does not derive this URL from the incoming Host header. Set `PasswordRecovery__PublicBaseUrl` in the deployment environment; the local HTTP and HTTPS launch profiles are preconfigured for `http://localhost:5167` and `https://localhost:7097`.
+
+The reset page supports Supabase's standard confirmation link, which redirects back with a recovery access token in the URL fragment, as well as a custom template using a one-time recovery token hash. If using a custom reset template, set its link to:
+
+```html
+<h2>Reset your password</h2>
+<p>Use the link below to choose a new password. This link can only be used once.</p>
+<a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a>
+```
+
+Configure Supabase Auth email delivery for the project. The reset endpoint verifies the recovery token with Supabase and immediately updates the password; the token is single-use. Requests show the same confirmation whether or not an account exists. Password recovery requests and submissions are rate-limited by client IP.
+
 ## Verification-code controls and deployment
 
 Codes are six-digit cryptographically random values, stored only as HMACs, expire after 10 minutes, are single-use, and allow five attempts. A 60-second per-email resend cooldown and a five-request-per-minute per-IP limit are applied. OTP state uses in-memory cache and is intended for a single application instance; use shared distributed cache and shared rate-limit storage before scaling out.

@@ -18,7 +18,7 @@
 * { box-sizing: border-box; }
 
 body {
-    min-width: 360px;
+    min-width: 0;
     margin: 0;
     background:
         radial-gradient(ellipse at 8% 0%, rgba(198, 218, 236, .36), transparent 34rem),
@@ -77,6 +77,7 @@ button, input, select, textarea { font: inherit; }
 .hero-copy h1 { font-size: clamp(25px, 3vw, 34px); }
 .hero-description { margin: 6px 0 0; color: var(--muted); }
 .eyebrow { margin: 0 0 4px; color: #72869a; font-size: 10px; font-weight: 750; letter-spacing: .12em; }
+.hero-copy, .section-heading > div, .question-content { min-width: 0; }
 
 .hero-side {
     display: flex;
@@ -123,6 +124,8 @@ h2 { font-size: 21px; }
 
 input, select, textarea {
     width: 100%;
+    min-width: 0;
+    max-width: 100%;
     min-height: 40px;
     padding: 9px 11px;
     border: 1px solid #cbd6e1;
@@ -159,7 +162,7 @@ input.invalid-field, select.invalid-field, textarea.invalid-field { border-color
 .roles-field { margin-top: 21px; }
 .roles-field textarea { min-height: 85px; resize: vertical; line-height: 1.65; }
 
-.table-frame { overflow-x: auto; border: 1px solid var(--line); border-radius: 10px; }
+.table-frame { max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; border: 1px solid var(--line); border-radius: 10px; }
 .task-table { width: 100%; min-width: 1750px; border-collapse: separate; border-spacing: 0; }
 .task-table th, .task-table td { padding: 9px 8px; border-right: 1px solid var(--line); border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
 .task-table th { position: sticky; top: 0; z-index: 1; background: #edf3f8; color: #3c536b; font-size: 10px; font-weight: 750; line-height: 1.35; }
@@ -199,7 +202,7 @@ input.invalid-field, select.invalid-field, textarea.invalid-field { border-color
 .button-primary span { font-size: 17px; }
 
 .question-list { display: grid; gap: 16px; }
-.question-item { display: grid; grid-template-columns: 32px 1fr; gap: 13px; align-items: start; }
+.question-item { display: grid; grid-template-columns: 32px minmax(0, 1fr); gap: 13px; align-items: start; }
 .question-number { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 9px; background: #edf4f8; color: var(--blue); font-size: 11px; font-weight: 750; }
 .question-content label { margin: 2px 0 8px; color: #344c64; font-size: 13px; line-height: 1.5; }
 .question-content textarea { min-height: 74px; resize: vertical; }
@@ -311,10 +314,12 @@ body.auth-landing { min-width: 0; }
 @media (max-width: 540px) {
     .page-shell { width: calc(100% - 20px); margin-top: 10px; }
     .hero { grid-template-columns: 1fr; gap: 12px; padding: 20px 17px 16px; border-radius: 12px; }
+    .hero-copy, .hero-side { grid-column: 1; grid-row: auto; }
+    .hero-side { justify-self: start; margin-top: 0; text-align: left; }
     .hero-mark { width: 40px; height: 40px; }
-    .hero-copy h1 { font-size: 26px; }
+    .hero-copy h1 { font-size: 26px; overflow-wrap: anywhere; }
     .section-panel { padding: 19px 15px; border-radius: 12px; }
-    .field-grid { grid-template-columns: 1fr; gap: 14px; }
+    .field-grid { grid-template-columns: minmax(0, 1fr); gap: 14px; }
     .section-heading-spread { align-items: flex-start; flex-direction: column; }
     .section-caption { margin-left: 51px; }
     .table-footer, .form-actions, .save-actions { align-items: flex-start; flex-direction: column; }
@@ -438,6 +443,10 @@ body.auth-landing {
 .auth-landing .auth-notice { margin: 0 0 16px; padding: 11px 13px; border-radius: 7px; font-size: 12px; line-height: 1.5; }
 .auth-landing .auth-errors:not(:empty), .auth-landing .auth-status-error { border: 1px solid #e5b6b1; background: #fff5f4; color: #8c342e; }
 .auth-landing .auth-errors ul { margin: 0; padding-left: 18px; }
+.auth-landing .auth-forgot-password { margin: 14px 0 0; font-size: 12px; text-align: right; }
+.auth-landing .auth-forgot-password a { color: #17607c; font-weight: 700; text-decoration: underline; text-decoration-color: #8ab4c2; text-underline-offset: 3px; }
+.auth-landing .auth-forgot-password a:hover { color: #103f59; }
+.auth-landing .auth-action-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .auth-landing .auth-notice-success, .auth-landing .auth-status-success { border: 1px solid #b6d9ce; background: #f0f8f5; color: #245c4d; }
 .auth-landing .auth-status { margin: -6px 0 0; padding: 10px 12px; border-radius: 7px; font-size: 12px; line-height: 1.5; }
 .auth-landing .auth-status[hidden] { display: none; }
@@ -868,3 +877,12 @@ body.auth-landing {
     .records-nav { flex-wrap: wrap; }
     .records-card { padding: 18px; }
 }
+
+.auth-landing.auth-recovery .auth-layout { display: block; min-height: 100vh; }
+.auth-landing.auth-recovery .auth-stage {
+    display: flex;
+    min-height: 100vh;
+    justify-content: center;
+}
+.auth-landing.auth-recovery .auth-form-card { width: min(100%, 460px); }
+.auth-landing.auth-recovery [hidden] { display: none !important; }

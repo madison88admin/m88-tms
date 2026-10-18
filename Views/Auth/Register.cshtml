@@ -60,6 +60,16 @@
                             </div>
                             <span asp-validation-for="Password" class="field-error"></span>
                         </div>
+                        <div class="field">
+                            <label asp-for="ConfirmPassword">Confirm Password</label>
+                            <div class="auth-password-control">
+                                <input asp-for="ConfirmPassword" type="password" autocomplete="new-password" minlength="8"
+                                       placeholder="Re-enter your password" required />
+                                <button class="auth-password-toggle" type="button" data-password-toggle="ConfirmPassword"
+                                        aria-label="Show password" aria-pressed="false">Show</button>
+                            </div>
+                            <span asp-validation-for="ConfirmPassword" class="field-error"></span>
+                        </div>
                         <button class="auth-code-button" type="button" data-send-code>Send Code to Email</button>
                         <p class="auth-status" data-code-status role="status" aria-live="polite" hidden></p>
                         <div class="field">

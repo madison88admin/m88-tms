@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.Extensions.Options;
 using SupervisorValidation.Models;
 using SupervisorValidation.Services;
 
@@ -12,8 +13,12 @@ namespace SupervisorValidation.Controllers;
 public sealed class AuthController(
     ISupabaseAuthService auth,
     IEmailVerificationService emailVerification,
+    IOptions<PasswordRecoveryOptions> passwordRecoveryOptions,
+    IWebHostEnvironment environment,
     ILogger<AuthController> logger) : Controller
 {
+    private readonly PasswordRecoveryOptions _passwordRecovery = passwordRecoveryOptions.Value;
+
     [HttpGet]
     public IActionResult Landing() => View(new LoginViewModel());
 
@@ -90,6 +95,121 @@ public sealed class AuthController(
         {
             logger.LogError("Login configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
             ModelState.AddModelError(string.Empty, "Login is temporarily unavailable. Please try again later.");
+            return View(model);
+        }
+    }
+
+    [HttpGet]
+    public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("password-reset")]
+    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return View(model);
+
+        try
+        {
+            var resetUrl = GetPasswordResetUrl();
+            await auth.SendPasswordResetEmailAsync(model.Email, resetUrl, cancellationToken);
+            TempData["PasswordResetNotice"] = "If an account exists for that email, a password reset link will be sent shortly.";
+            return RedirectToAction(nameof(ForgotPassword));
+        }
+        catch (SupabaseAuthException exception)
+        {
+            logger.LogWarning("Supabase password recovery request failed with HTTP status {StatusCode}.", exception.StatusCode);
+            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
+            return View(model);
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Password recovery request could not reach Supabase.");
+            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
+            return View(model);
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
+            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
+            return View(model);
+        }
+    }
+
+    [HttpGet]
+    public IActionResult ResetPassword([FromQuery(Name = "token_hash")] string? tokenHash, [FromQuery] string? type)
+    {
+        SetPasswordResetSecurityHeaders();
+        var linkIsValid = type == "recovery" && !string.IsNullOrWhiteSpace(tokenHash) && tokenHash.Length <= 2048;
+        ViewData["ResetLinkValid"] = linkIsValid;
+        ViewData["CanResolveRecoveryFromFragment"] = !linkIsValid;
+        if (!linkIsValid)
+            ViewData["ResetLinkMessage"] = "This password reset link is invalid, expired, or already used. Request a new link to continue.";
+        return View(new ResetPasswordViewModel { TokenHash = linkIsValid ? tokenHash! : string.Empty });
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("password-reset")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        SetPasswordResetSecurityHeaders();
+        var hasTokenHash = !string.IsNullOrWhiteSpace(model.TokenHash) && model.TokenHash.Length <= 2048;
+        var hasAccessToken = !string.IsNullOrWhiteSpace(model.RecoveryAccessToken) && model.RecoveryAccessToken.Length <= 4096;
+        var linkIsValid = hasTokenHash ^ hasAccessToken;
+        ViewData["ResetLinkValid"] = linkIsValid;
+        if (!linkIsValid)
+            ViewData["ResetLinkMessage"] = "This password reset link is invalid, expired, or already used. Request a new link to continue.";
+
+        if (!ModelState.IsValid) return View(model);
+
+        try
+        {
+            if (hasTokenHash)
+                await auth.ResetPasswordAsync(model.TokenHash, model.Password, cancellationToken);
+            else
+                await auth.ResetPasswordWithAccessTokenAsync(model.RecoveryAccessToken, model.Password, cancellationToken);
+            TempData["AuthSuccess"] = "Your password has been changed. You can now log in.";
+            return RedirectToAction(nameof(Landing));
+        }
+        catch (SupabaseRecoveryTokenException exception)
+        {
+            logger.LogInformation("Supabase rejected a password reset token with HTTP status {StatusCode}.", exception.StatusCode);
+            ViewData["ResetLinkValid"] = false;
+            ViewData["CanResolveRecoveryFromFragment"] = false;
+            ViewData["ResetLinkMessage"] = "This password reset link is invalid, expired, or already used. Request a new link to continue.";
+            return View(model);
+        }
+        catch (SupabasePasswordVerificationException exception)
+        {
+            logger.LogWarning(exception, "Supabase accepted a password update, but sign-in with the new password could not be verified.");
+            ViewData["ResetLinkValid"] = false;
+            ViewData["CanResolveRecoveryFromFragment"] = false;
+            ViewData["ResetLinkMessage"] = "Supabase accepted the password update, but we could not verify the new password. Try signing in with it; if it still does not work, request a new reset link.";
+            return View(model);
+        }
+        catch (SupabaseAuthException exception)
+        {
+            logger.LogWarning("Supabase password update failed with HTTP status {StatusCode}.", exception.StatusCode);
+            ViewData["ResetLinkValid"] = false;
+            ViewData["CanResolveRecoveryFromFragment"] = false;
+            ViewData["ResetLinkMessage"] = "The password could not be changed right now. Request a new reset link and try again.";
+            return View(model);
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Password reset request could not reach Supabase.");
+            ViewData["ResetLinkValid"] = false;
+            ViewData["CanResolveRecoveryFromFragment"] = false;
+            ViewData["ResetLinkMessage"] = "The password could not be changed right now. Request a new reset link and try again.";
+            return View(model);
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Password reset configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
+            ViewData["ResetLinkValid"] = false;
+            ViewData["CanResolveRecoveryFromFragment"] = false;
+            ViewData["ResetLinkMessage"] = "Password recovery is temporarily unavailable. Request a new reset link and try again later.";
             return View(model);
         }
     }
@@ -229,6 +349,29 @@ public sealed class AuthController(
     {
         await HttpContext.SignOutAsync("SupervisorCookie");
         return RedirectToAction(nameof(Landing));
+    }
+
+    private void SetPasswordResetSecurityHeaders()
+    {
+        Response.Headers["Cache-Control"] = "no-store";
+        Response.Headers["Referrer-Policy"] = "no-referrer";
+    }
+
+    private string GetPasswordResetUrl()
+    {
+        if (!Uri.TryCreate(_passwordRecovery.PublicBaseUrl, UriKind.Absolute, out var baseUri)
+            || string.IsNullOrWhiteSpace(baseUri.Host)
+            || (baseUri.Scheme != Uri.UriSchemeHttps
+                && !(environment.IsDevelopment() && baseUri.Scheme == Uri.UriSchemeHttp))
+            || !string.IsNullOrEmpty(baseUri.UserInfo)
+            || !string.IsNullOrEmpty(baseUri.Query)
+            || !string.IsNullOrEmpty(baseUri.Fragment))
+        {
+            throw new InvalidOperationException(
+                "PasswordRecovery:PublicBaseUrl must be an absolute HTTPS URL without query or fragment; HTTP is allowed only in development.");
+        }
+
+        return new Uri(new Uri(_passwordRecovery.PublicBaseUrl.TrimEnd('/') + "/", UriKind.Absolute), "Auth/ResetPassword").AbsoluteUri;
     }
 }
 

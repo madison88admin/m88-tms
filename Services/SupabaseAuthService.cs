@@ -86,6 +86,92 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
             accountType);
     }
 
+    public async Task SendPasswordResetEmailAsync(string email, string redirectTo, CancellationToken cancellationToken = default)
+    {
+        var path = $"/auth/v1/recover?redirect_to={Uri.EscapeDataString(redirectTo)}";
+        using var response = await Request(HttpMethod.Post, path, new { email }, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    public async Task ResetPasswordAsync(string tokenHash, string password, CancellationToken cancellationToken = default)
+    {
+        using var verificationResponse = await Request(
+            HttpMethod.Post,
+            "/auth/v1/verify",
+            new { token_hash = tokenHash, type = "recovery" },
+            cancellationToken);
+        try
+        {
+            await EnsureSuccessAsync(verificationResponse, cancellationToken);
+        }
+        catch (SupabaseAuthException exception) when (exception.StatusCode is
+            System.Net.HttpStatusCode.BadRequest or
+            System.Net.HttpStatusCode.Unauthorized or
+            System.Net.HttpStatusCode.Forbidden or
+            System.Net.HttpStatusCode.UnprocessableEntity)
+        {
+            throw new SupabaseRecoveryTokenException(exception.StatusCode, exception);
+        }
+
+        using var json = await JsonDocument.ParseAsync(
+            await verificationResponse.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
+        var accessToken = json.RootElement.TryGetProperty("access_token", out var token)
+            ? token.GetString()
+            : null;
+        if (string.IsNullOrWhiteSpace(accessToken))
+            throw new InvalidOperationException("Supabase did not return a recovery access token.");
+
+        await UpdatePasswordAsync(accessToken, password, cancellationToken);
+    }
+
+    public async Task ResetPasswordWithAccessTokenAsync(string accessToken, string password, CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        if (string.IsNullOrWhiteSpace(accessToken) || accessToken.Length > 4096)
+            throw new ArgumentException("A valid recovery access token is required.", nameof(accessToken));
+
+        await UpdatePasswordAsync(accessToken, password, cancellationToken);
+    }
+
+    private async Task UpdatePasswordAsync(string accessToken, string password, CancellationToken cancellationToken)
+    {
+        using var request = CreateRequest(HttpMethod.Put, "/auth/v1/user", new { password }, _settings.AnonKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+
+        using var json = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
+        var root = json.RootElement;
+        if (!root.TryGetProperty("id", out var idValue)
+            || idValue.ValueKind != JsonValueKind.String
+            || !Guid.TryParse(idValue.GetString(), out var updatedUserId)
+            || !root.TryGetProperty("email", out var emailValue)
+            || emailValue.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(emailValue.GetString()))
+        {
+            throw new SupabasePasswordVerificationException("Supabase did not return the updated user's identity.");
+        }
+
+        SupabaseUserSession verifiedSession;
+        try
+        {
+            verifiedSession = await SignInWithPasswordAsync(emailValue.GetString()!, password, cancellationToken);
+        }
+        catch (SupabaseAuthException exception)
+        {
+            throw new SupabasePasswordVerificationException(
+                "Supabase accepted the password update, but sign-in with the new password failed.",
+                exception);
+        }
+
+        if (verifiedSession.UserId != updatedUserId)
+            throw new SupabasePasswordVerificationException(
+                "The updated password was verified for a different Supabase user.");
+    }
+
     private async Task<HttpResponseMessage> Request(HttpMethod method, string path, object body, CancellationToken cancellationToken)
     {
         EnsureConfigured();

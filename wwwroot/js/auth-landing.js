@@ -12,6 +12,42 @@
         });
     });
 
+    let validateRegistrationPasswords = () => true;
+    let registrationConfirmPassword;
+    const registrationForm = document.querySelector("[data-registration-form]");
+    if (registrationForm) {
+        const password = registrationForm.querySelector("#Password");
+        const confirmPassword = registrationForm.querySelector("#ConfirmPassword");
+        const confirmPasswordError = registrationForm.querySelector('[data-valmsg-for="ConfirmPassword"]');
+
+        if (password && confirmPassword && confirmPasswordError) {
+            validateRegistrationPasswords = showRequiredMessage => {
+                const passwordIsMissing = password.value.length === 0;
+                const confirmationIsMissing = confirmPassword.value.length === 0;
+                const doesNotMatch = confirmPassword.value.length > 0
+                    && password.value !== confirmPassword.value;
+
+                confirmPasswordError.textContent = doesNotMatch
+                    ? "The password and confirmation password do not match."
+                    : showRequiredMessage && (passwordIsMissing || confirmationIsMissing)
+                        ? "Enter and confirm your password before requesting a verification code."
+                        : "";
+
+                if (doesNotMatch || (showRequiredMessage && (passwordIsMissing || confirmationIsMissing))) {
+                    confirmPassword.setAttribute("aria-invalid", "true");
+                } else {
+                    confirmPassword.removeAttribute("aria-invalid");
+                }
+
+                return !passwordIsMissing && !confirmationIsMissing && !doesNotMatch;
+            };
+            registrationConfirmPassword = confirmPassword;
+
+            password.addEventListener("input", () => validateRegistrationPasswords(false));
+            confirmPassword.addEventListener("input", () => validateRegistrationPasswords(false));
+        }
+    }
+
     const form = document.querySelector("[data-registration-form]");
     const sendButton = document.querySelector("[data-send-code]");
     const status = document.querySelector("[data-code-status]");
@@ -62,11 +98,17 @@
 
     let cooldownTimer;
     sendButton.addEventListener("click", async () => {
+        if (!validateRegistrationPasswords(true)) {
+            registrationConfirmPassword?.focus();
+            return;
+        }
+
         if (!email.reportValidity()) {
             email.focus();
             return;
         }
 
+        window.buttonFeedback?.start(sendButton);
         sendButton.disabled = true;
         sendButton.textContent = "Sending...";
         status.hidden = true;
@@ -87,6 +129,7 @@
             status.textContent = (result.message || "The verification email could not be sent.") + smtpStatus;
             status.classList.add(response.ok ? "auth-status-success" : "auth-status-error");
             status.hidden = false;
+            window.buttonFeedback?.stop(sendButton);
 
             if (response.ok || response.status === 429) {
                 startCooldown(result.retryAfterSeconds || 60);
@@ -98,6 +141,7 @@
             status.textContent = "The verification email could not be sent. Check your connection and try again.";
             status.classList.add("auth-status-error");
             status.hidden = false;
+            window.buttonFeedback?.stop(sendButton);
             sendButton.disabled = false;
             sendButton.textContent = "Send Code to Company Email";
         }

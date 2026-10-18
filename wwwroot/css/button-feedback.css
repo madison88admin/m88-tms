@@ -1,16 +1,14 @@
 button,
 input[type="button"],
 input[type="submit"],
-a.button,
-a.records-nav-link {
+a[href] {
     transition: filter .16s ease, transform .16s ease;
 }
 
 button:active,
 input[type="button"]:active,
 input[type="submit"]:active,
-a.button:active,
-a.records-nav-link:active {
+a[href]:active {
     transform: translateY(1px) scale(.985);
 }
 
@@ -37,5 +35,5 @@ a.records-nav-link:active {
 
 @media (prefers-reduced-motion: reduce) {
     .button-feedback-loading::after { animation-duration: 1.8s; }
-    button, input[type="button"], input[type="submit"], a.button, a.records-nav-link { transition: none; }
+    button, input[type="button"], input[type="submit"], a[href] { transition: none; }
 }
