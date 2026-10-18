@@ -86,11 +86,42 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
             accountType);
     }
 
-    public async Task SendPasswordResetEmailAsync(string email, string redirectTo, CancellationToken cancellationToken = default)
+    public async Task<string> GeneratePasswordRecoveryLinkAsync(
+        string email,
+        string redirectTo,
+        CancellationToken cancellationToken = default)
     {
-        var path = $"/auth/v1/recover?redirect_to={Uri.EscapeDataString(redirectTo)}";
-        using var response = await Request(HttpMethod.Post, path, new { email }, cancellationToken);
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+        var path = $"/auth/v1/admin/generate_link?redirect_to={Uri.EscapeDataString(redirectTo)}";
+        using var request = CreateRequest(
+            HttpMethod.Post,
+            path,
+            new { type = "recovery", email, redirect_to = redirectTo },
+            _settings.ServiceRoleKey);
+        using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+
+        using var json = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
+        if (!json.RootElement.TryGetProperty("action_link", out var actionLink)
+            || actionLink.ValueKind != JsonValueKind.String
+            || !Uri.TryCreate(actionLink.GetString(), UriKind.Absolute, out var linkUri)
+            || linkUri.Scheme != Uri.UriSchemeHttps)
+        {
+            throw new InvalidOperationException("Supabase did not return a valid HTTPS password recovery link.");
+        }
+
+        var linkBuilder = new UriBuilder(linkUri);
+        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(linkUri.Query);
+        var queryParts = query
+            .Where(parameter => !string.Equals(parameter.Key, "redirect_to", StringComparison.OrdinalIgnoreCase))
+            .SelectMany(parameter => parameter.Value.Select(value =>
+                $"{Uri.EscapeDataString(parameter.Key)}={Uri.EscapeDataString(value ?? string.Empty)}"))
+            .Append($"redirect_to={Uri.EscapeDataString(redirectTo)}");
+        linkBuilder.Query = string.Join("&", queryParts);
+        return linkBuilder.Uri.AbsoluteUri;
     }
 
     public async Task ResetPasswordAsync(string tokenHash, string password, CancellationToken cancellationToken = default)

@@ -18,6 +18,8 @@ public sealed class AuthController(
     IWebHostEnvironment environment,
     ILogger<AuthController> logger) : Controller
 {
+    private const string ProductionPasswordRecoveryBaseUrl = "https://madison88-tms.runasp.net";
+    private const string PasswordResetPath = "/Auth/ResetPassword";
     private readonly PasswordRecoveryOptions _passwordRecovery = passwordRecoveryOptions.Value;
     private readonly SupabaseOptions _supabase = supabaseOptions.Value;
 
@@ -104,28 +106,31 @@ public sealed class AuthController(
     [HttpGet]
     public IActionResult ForgotPassword()
     {
-        SetPasswordRecoveryClientSettings();
         return View(new ForgotPasswordViewModel());
     }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
-    [EnableRateLimiting("password-reset")]
+    [EnableRateLimiting("password-recovery-request")]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
     {
-        SetPasswordRecoveryClientSettings();
         if (!ModelState.IsValid) return View(model);
 
         try
         {
-            var resetUrl = GetPasswordResetUrl();
-            await auth.SendPasswordResetEmailAsync(model.Email, resetUrl, cancellationToken);
+            await SendPasswordResetEmailAsync(model.Email, cancellationToken);
             TempData["PasswordResetNotice"] = "If an account exists for that email, a password reset link will be sent shortly.";
             return RedirectToAction(nameof(ForgotPassword));
         }
         catch (SupabaseAuthException exception)
         {
             logger.LogWarning("Supabase password recovery request failed with HTTP status {StatusCode}.", exception.StatusCode);
+            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
+            return View(model);
+        }
+        catch (EmailDeliveryException exception)
+        {
+            logger.LogError(exception, "SMTP delivery of a password recovery email failed.");
             ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
             return View(model);
         }
@@ -140,6 +145,53 @@ public sealed class AuthController(
             logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
             ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
             return View(model);
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("password-recovery-request")]
+    public async Task<IActionResult> RequestPasswordReset([FromForm] ForgotPasswordViewModel model, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Enter a valid email address." });
+
+        try
+        {
+            await SendPasswordResetEmailAsync(model.Email, cancellationToken);
+            return Ok(new { message = "If an account exists for that email, a password reset link will be sent shortly." });
+        }
+        catch (SupabaseAuthException exception)
+        {
+            logger.LogWarning("Supabase recovery-link generation failed with HTTP status {StatusCode}.", exception.StatusCode);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "Password recovery is temporarily unavailable. Please try again later."
+            });
+        }
+        catch (EmailDeliveryException exception)
+        {
+            logger.LogError(exception, "SMTP delivery of a password recovery email failed.");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "Password recovery is temporarily unavailable. Please try again later."
+            });
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Password recovery request could not reach Supabase.");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "Password recovery is temporarily unavailable. Please try again later."
+            });
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
+            {
+                message = "Password recovery is temporarily unavailable. Please try again later."
+            });
         }
     }
 
@@ -366,6 +418,16 @@ public sealed class AuthController(
         Response.Headers["Referrer-Policy"] = "no-referrer";
     }
 
+    private async Task SendPasswordResetEmailAsync(string email, CancellationToken cancellationToken)
+    {
+        if (!await auth.AccountExistsAsync(email, cancellationToken))
+            return;
+
+        var redirectUrl = GetPasswordResetUrl();
+        var resetLink = await auth.GeneratePasswordRecoveryLinkAsync(email, redirectUrl, cancellationToken);
+        await emailVerification.SendPasswordResetLinkAsync(email, resetLink, cancellationToken);
+    }
+
     private void SetPasswordRecoveryClientSettings()
     {
         ViewData["SupabaseUrl"] = _supabase.Url;
@@ -383,7 +445,17 @@ public sealed class AuthController(
 
     private string GetPasswordResetUrl()
     {
-        if (!Uri.TryCreate(_passwordRecovery.PublicBaseUrl, UriKind.Absolute, out var baseUri)
+        var publicBaseUrl = _passwordRecovery.PublicBaseUrl;
+        if (!environment.IsDevelopment()
+            && Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var configuredUri)
+            && configuredUri.IsLoopback)
+        {
+            logger.LogWarning(
+                "PasswordRecovery:PublicBaseUrl points to localhost in production. Using the deployed Madison88 URL instead.");
+            publicBaseUrl = ProductionPasswordRecoveryBaseUrl;
+        }
+
+        if (!Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var baseUri)
             || string.IsNullOrWhiteSpace(baseUri.Host)
             || (baseUri.Scheme != Uri.UriSchemeHttps
                 && !(environment.IsDevelopment() && baseUri.Scheme == Uri.UriSchemeHttp))
@@ -395,7 +467,18 @@ public sealed class AuthController(
                 "PasswordRecovery:PublicBaseUrl must be an absolute HTTPS URL without query or fragment; HTTP is allowed only in development.");
         }
 
-        return new Uri(new Uri(_passwordRecovery.PublicBaseUrl.TrimEnd('/') + "/", UriKind.Absolute), "Auth/ResetPassword").AbsoluteUri;
+        var resetPath = baseUri.AbsolutePath.TrimEnd('/');
+        while (resetPath.EndsWith(PasswordResetPath, StringComparison.OrdinalIgnoreCase)
+            && resetPath[..^PasswordResetPath.Length].EndsWith(PasswordResetPath, StringComparison.OrdinalIgnoreCase))
+        {
+            resetPath = resetPath[..^PasswordResetPath.Length];
+        }
+
+        if (!resetPath.EndsWith(PasswordResetPath, StringComparison.OrdinalIgnoreCase))
+            resetPath += PasswordResetPath;
+
+        var resetUri = new UriBuilder(baseUri) { Path = resetPath };
+        return resetUri.Uri.AbsoluteUri;
     }
 }
 

@@ -11,10 +11,8 @@
         event.preventDefault();
         if (!form.reportValidity()) return;
 
-        const supabaseUrl = form.dataset.supabaseUrl?.replace(/\/+$/, "");
-        const anonKey = form.dataset.anonKey;
-        const redirectUrl = form.dataset.redirectUrl;
-        if (!supabaseUrl || !anonKey || !redirectUrl) {
+        const requestUrl = form.dataset.requestUrl;
+        if (!requestUrl) {
             showStatus("Password recovery is not configured correctly. Please contact support.", false);
             return;
         }
@@ -24,20 +22,24 @@
         status.hidden = true;
 
         try {
-            const response = await fetch(
-                `${supabaseUrl}/auth/v1/recover?redirect_to=${encodeURIComponent(redirectUrl)}`,
-                {
-                    method: "POST",
-                    headers: {
-                        apikey: anonKey,
-                        Authorization: `Bearer ${anonKey}`,
-                        "Content-Type": "application/json"
-                    },
-                    body: JSON.stringify({ email: email.value.trim() })
-                });
+            const body = new URLSearchParams();
+            for (const [name, value] of new FormData(form)) {
+                if (typeof value === "string") body.append(name, value);
+            }
+            body.set("Email", email.value.trim());
+
+            const response = await fetch(requestUrl, {
+                method: "POST",
+                headers: {
+                    Accept: "application/json",
+                    "Content-Type": "application/x-www-form-urlencoded"
+                },
+                body
+            });
 
             if (response.ok) {
-                showStatus("If an account exists for that email, a password reset link will be sent shortly.", true);
+                const result = await response.json();
+                showStatus(result.message || "If an account exists for that email, a password reset link will be sent shortly.", true);
                 return;
             }
 

@@ -27,14 +27,7 @@ public sealed class EmailVerificationService(
         string email,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(_email.Email) || string.IsNullOrWhiteSpace(_email.Password))
-            throw new InvalidOperationException("EmailSettings:Email and EmailSettings:Password must be configured in User Secrets or environment variables.");
-
-        if (!MailAddress.TryCreate(_email.Email, out _))
-            throw new InvalidOperationException("EmailSettings:Email must be a valid sender email address.");
-
-        if (string.IsNullOrWhiteSpace(_email.Host) || _email.Port is < 1 or > 65535)
-            throw new InvalidOperationException("EmailSettings:Host and a valid EmailSettings:Port must be configured.");
+        EnsureSmtpConfigured();
 
         if (Encoding.UTF8.GetByteCount(_otp.SigningKey ?? string.Empty) < 32)
             throw new InvalidOperationException("Otp:SigningKey must contain at least 32 bytes; configure it in User Secrets or environment variables.");
@@ -59,7 +52,11 @@ public sealed class EmailVerificationService(
 
         try
         {
-            await SendMessageAsync(normalizedEmail, code, cancellationToken);
+            await SendMessageAsync(
+                normalizedEmail,
+                "Madison 88 Verification Code",
+                $"Your verification code is {code}. It expires in 10 minutes.",
+                cancellationToken);
         }
         catch
         {
@@ -76,6 +73,31 @@ public sealed class EmailVerificationService(
         {
             cache.Set(codeKey, state, CodeLifetime);
         }
+    }
+
+    public async Task SendPasswordResetLinkAsync(
+        string email,
+        string resetLink,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureSmtpConfigured();
+        if (!MailAddress.TryCreate(email, out var recipient))
+            throw new ArgumentException("A valid recipient email address is required.", nameof(email));
+        if (!Uri.TryCreate(resetLink, UriKind.Absolute, out var resetUri)
+            || resetUri.Scheme != Uri.UriSchemeHttps)
+            throw new ArgumentException("A valid HTTPS password reset link is required.", nameof(resetLink));
+
+        var body = string.Join(
+            Environment.NewLine + Environment.NewLine,
+            "We received a request to change the password for your Madison88 account.",
+            $"Choose a new password using this link: {resetLink}",
+            "This link can only be used once. If you did not request a password change, you can ignore this email.");
+
+        await SendMessageAsync(
+            recipient.Address,
+            "Madison88 Password Reset",
+            body,
+            cancellationToken);
     }
 
     public Task<OtpVerificationResult> VerifyCodeAsync(
@@ -126,7 +148,8 @@ public sealed class EmailVerificationService(
 
     private async Task SendMessageAsync(
         string email,
-        string code,
+        string subject,
+        string body,
         CancellationToken cancellationToken)
     {
         using var smtp = new SmtpClient(
@@ -147,10 +170,8 @@ public sealed class EmailVerificationService(
             "Madison 88");
 
         message.To.Add(email);
-        message.Subject = "Madison 88 Verification Code";
-        message.Body =
-            $"Your verification code is {code}. " +
-            "It expires in 10 minutes.";
+        message.Subject = subject;
+        message.Body = body;
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -167,6 +188,17 @@ public sealed class EmailVerificationService(
         }
     }
 
+    private void EnsureSmtpConfigured()
+    {
+        if (string.IsNullOrWhiteSpace(_email.Email) || string.IsNullOrWhiteSpace(_email.Password))
+            throw new InvalidOperationException("EmailSettings:Email and EmailSettings:Password must be configured in User Secrets or environment variables.");
+
+        if (!MailAddress.TryCreate(_email.Email, out _))
+            throw new InvalidOperationException("EmailSettings:Email must be a valid sender email address.");
+
+        if (string.IsNullOrWhiteSpace(_email.Host) || _email.Port is < 1 or > 65535)
+            throw new InvalidOperationException("EmailSettings:Host and a valid EmailSettings:Port must be configured.");
+    }
 
     private string HashCode(
         string email,
