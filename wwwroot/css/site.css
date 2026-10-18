@@ -448,6 +448,7 @@ body.auth-landing {
 .auth-landing .auth-forgot-password a:hover { color: #103f59; }
 .auth-landing .auth-action-link { display: flex; align-items: center; justify-content: center; text-decoration: none; }
 .auth-landing .auth-notice-success, .auth-landing .auth-status-success { border: 1px solid #b6d9ce; background: #f0f8f5; color: #245c4d; }
+.auth-landing .auth-notice-error { border: 1px solid #e5b6b1; background: #fff5f4; color: #8c342e; }
 .auth-landing .auth-status { margin: -6px 0 0; padding: 10px 12px; border-radius: 7px; font-size: 12px; line-height: 1.5; }
 .auth-landing .auth-status[hidden] { display: none; }
 .auth-landing .auth-stage-foot { position: absolute; right: 20px; bottom: 18px; left: 20px; margin: 0; color: #72828e; font-size: 11px; text-align: center; }

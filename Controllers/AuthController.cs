@@ -14,10 +14,12 @@ public sealed class AuthController(
     ISupabaseAuthService auth,
     IEmailVerificationService emailVerification,
     IOptions<PasswordRecoveryOptions> passwordRecoveryOptions,
+    IOptions<SupabaseOptions> supabaseOptions,
     IWebHostEnvironment environment,
     ILogger<AuthController> logger) : Controller
 {
     private readonly PasswordRecoveryOptions _passwordRecovery = passwordRecoveryOptions.Value;
+    private readonly SupabaseOptions _supabase = supabaseOptions.Value;
 
     [HttpGet]
     public IActionResult Landing() => View(new LoginViewModel());
@@ -100,13 +102,18 @@ public sealed class AuthController(
     }
 
     [HttpGet]
-    public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
+    public IActionResult ForgotPassword()
+    {
+        SetPasswordRecoveryClientSettings();
+        return View(new ForgotPasswordViewModel());
+    }
 
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
     {
+        SetPasswordRecoveryClientSettings();
         if (!ModelState.IsValid) return View(model);
 
         try
@@ -140,6 +147,7 @@ public sealed class AuthController(
     public IActionResult ResetPassword([FromQuery(Name = "token_hash")] string? tokenHash, [FromQuery] string? type)
     {
         SetPasswordResetSecurityHeaders();
+        SetPasswordRecoveryClientSettings();
         var linkIsValid = type == "recovery" && !string.IsNullOrWhiteSpace(tokenHash) && tokenHash.Length <= 2048;
         ViewData["ResetLinkValid"] = linkIsValid;
         ViewData["CanResolveRecoveryFromFragment"] = !linkIsValid;
@@ -154,6 +162,7 @@ public sealed class AuthController(
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
     {
         SetPasswordResetSecurityHeaders();
+        SetPasswordRecoveryClientSettings();
         var hasTokenHash = !string.IsNullOrWhiteSpace(model.TokenHash) && model.TokenHash.Length <= 2048;
         var hasAccessToken = !string.IsNullOrWhiteSpace(model.RecoveryAccessToken) && model.RecoveryAccessToken.Length <= 4096;
         var linkIsValid = hasTokenHash ^ hasAccessToken;
@@ -355,6 +364,21 @@ public sealed class AuthController(
     {
         Response.Headers["Cache-Control"] = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
+    }
+
+    private void SetPasswordRecoveryClientSettings()
+    {
+        ViewData["SupabaseUrl"] = _supabase.Url;
+        ViewData["SupabaseAnonKey"] = _supabase.AnonKey;
+        try
+        {
+            ViewData["PasswordRecoveryRedirectUrl"] = GetPasswordResetUrl();
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
+            ViewData["PasswordRecoveryRedirectUrl"] = string.Empty;
+        }
     }
 
     private string GetPasswordResetUrl()

@@ -36,7 +36,7 @@ Password reset emails are sent by Supabase Auth. Add each deployed reset URL to 
 
 Set `PasswordRecovery:PublicBaseUrl` to the public site origin (for example, `https://your-domain.example`) in production. The app intentionally does not derive this URL from the incoming Host header. Set `PasswordRecovery__PublicBaseUrl` in the deployment environment; the local HTTP and HTTPS launch profiles are preconfigured for `http://localhost:5167` and `https://localhost:7097`.
 
-The reset page supports Supabase's standard confirmation link, which redirects back with a recovery access token in the URL fragment, as well as a custom template using a one-time recovery token hash. If using a custom reset template, set its link to:
+The recovery form and reset page call Supabase Auth directly from the browser. This lets Supabase apply per-IP limits to the visitor instead of seeing every visitor as the web host's outbound server IP. The Supabase URL and publishable/anon key are therefore included in those pages; the anon key is public and must never be replaced with the service-role key. Password recovery supports Supabase's standard confirmation link, which redirects back with a recovery access token in the URL fragment, as well as a custom template using a one-time recovery token hash. If using a custom reset template, set its link to:
 
 ```html
 <h2>Reset your password</h2>
@@ -44,7 +44,7 @@ The reset page supports Supabase's standard confirmation link, which redirects b
 <a href="{{ .RedirectTo }}?token_hash={{ .TokenHash }}&amp;type=recovery">Reset password</a>
 ```
 
-Configure Supabase Auth email delivery for the project. The reset endpoint verifies the recovery token with Supabase and immediately updates the password; the token is single-use. Requests show the same confirmation whether or not an account exists. Password recovery requests and submissions are rate-limited by client IP.
+Configure Supabase Auth email delivery for the project. Supabase's project-wide email sending quotas still apply even when requests come directly from each visitor. The recovery form shows the same confirmation whether or not an account exists. The MVC POST actions remain as a no-JavaScript fallback and are rate-limited by the web app.
 
 ## Verification-code controls and deployment
 
