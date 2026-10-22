@@ -1,3 +1,6 @@
+using System.Globalization;
+using System.Text.Json.Serialization;
+
 namespace SupervisorValidation.Models;
 
 public sealed class MyFormRecordViewModel
@@ -22,5 +25,93 @@ public sealed class FormRecordDetailsViewModel
     public string Position { get; init; } = string.Empty;
     public DateOnly? StudyDate { get; init; }
     public DateTime CreatedAt { get; init; }
-    public string FormJson { get; init; } = string.Empty;
+    public EmployeeFormDataViewModel? EmployeeForm { get; init; }
+    public ValidationFormViewModel? SupervisorForm { get; init; }
+}
+
+public sealed class EmployeeFormDataViewModel
+{
+    [JsonPropertyName("fields")]
+    public EmployeeFormFieldsViewModel Fields { get; init; } = new();
+
+    [JsonPropertyName("activities")]
+    public List<EmployeeActivityViewModel> Activities { get; init; } = [];
+
+    [JsonPropertyName("answers")]
+    public List<string> Answers { get; init; } = [];
+}
+
+public sealed class EmployeeFormFieldsViewModel
+{
+    [JsonPropertyName("employeeName")]
+    public string EmployeeName { get; init; } = string.Empty;
+
+    [JsonPropertyName("departmentTeam")]
+    public string DepartmentTeam { get; init; } = string.Empty;
+
+    [JsonPropertyName("positionRole")]
+    public string PositionRole { get; init; } = string.Empty;
+
+    [JsonPropertyName("immediateSupervisor")]
+    public string ImmediateSupervisor { get; init; } = string.Empty;
+
+    [JsonPropertyName("studyDate")]
+    public string StudyDate { get; init; } = string.Empty;
+
+    [JsonPropertyName("totalWorkingHours")]
+    public string TotalWorkingHours { get; init; } = string.Empty;
+}
+
+public sealed class EmployeeActivityViewModel
+{
+    [JsonPropertyName("task")]
+    public string Task { get; init; } = string.Empty;
+
+    [JsonPropertyName("otherTask")]
+    public string OtherTask { get; init; } = string.Empty;
+
+    [JsonPropertyName("startTime")]
+    public string StartTime { get; init; } = string.Empty;
+
+    [JsonPropertyName("endTime")]
+    public string EndTime { get; init; } = string.Empty;
+
+    [JsonPropertyName("frequency")]
+    public string Frequency { get; init; } = string.Empty;
+
+    [JsonPropertyName("volume")]
+    public string Volume { get; init; } = string.Empty;
+
+    [JsonPropertyName("durationHours")]
+    public string DurationHours { get; init; } = string.Empty;
+
+    [JsonPropertyName("waitingHours")]
+    public string WaitingHours { get; init; } = string.Empty;
+
+    [JsonPropertyName("delayCause")]
+    public string DelayCause { get; init; } = string.Empty;
+
+    [JsonPropertyName("otherDelayCause")]
+    public string OtherDelayCause { get; init; } = string.Empty;
+
+    [JsonPropertyName("activeHours")]
+    public string ActiveHours { get; init; } = string.Empty;
+
+    [JsonPropertyName("averageActiveHours")]
+    public string AverageActiveHours { get; init; } = string.Empty;
+
+    [JsonPropertyName("systemUsed")]
+    public string SystemUsed { get; init; } = string.Empty;
+
+    [JsonPropertyName("workMode")]
+    public string WorkMode { get; init; } = string.Empty;
+
+    public decimal VolumeValue => ParseNumber(Volume);
+    public decimal DurationMinutes => ParseNumber(DurationHours) * 60;
+    public decimal WaitingMinutes => ParseNumber(WaitingHours) * 60;
+    public decimal ActiveMinutes => ParseNumber(ActiveHours) * 60;
+    public decimal AverageActiveMinutes => ParseNumber(AverageActiveHours) * 60;
+
+    private static decimal ParseNumber(string value) =>
+        decimal.TryParse(value, NumberStyles.Number, CultureInfo.InvariantCulture, out var result) ? result : 0;
 }

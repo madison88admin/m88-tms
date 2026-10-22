@@ -55,6 +55,7 @@
                         <form id="employeeResearchForm"
                               data-draft-url="@(ViewData["EmployeeSubmissionId"] is null ? Url.Action("SaveEmployeeDraft", "Home") : "")"
                               data-save-url="@Url.Action("SaveEmployeeSubmission", "Home")"
+                              data-list-url="@Url.Action("MyForms", "Home")"
                               data-submission-id="@ViewData["EmployeeSubmissionId"]" novalidate>
                             @Html.AntiForgeryToken()
                             <section class="form-card" aria-labelledby="employee-info-heading">
@@ -175,7 +176,11 @@
                                                     <footer class="form-footer">
                                                         <p id="draftStatus" class="draft-status" role="status">Draft autosaves to your account.</p>
                                                         <div class="footer-actions">
-                                                            <button class="button button-primary" type="submit">Save As...</button>
+                                                            @if (ViewData["EmployeeSubmissionId"] is not null)
+                                                            {
+                                                                <button class="button button-secondary" type="submit" name="saveMode" value="save">Save</button>
+                                                            }
+                                                            <button class="button button-primary" type="submit" name="saveMode" value="saveAs">Save As...</button>
                                                             <button class="button button-logout" type="submit" form="logoutForm">Log out</button>
                                                         </div>
                                                         <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>

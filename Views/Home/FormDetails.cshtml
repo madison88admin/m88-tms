@@ -1,7 +1,54 @@
 @model SupervisorValidation.Models.FormRecordDetailsViewModel
+@using System.Globalization
 @{
     Layout = null;
     ViewData["Title"] = Model.Title;
+    var employee = Model.EmployeeForm;
+    var supervisor = Model.SupervisorForm;
+    var employeeQuestions = new[]
+    {
+        "Which activity took the most time today? State the activity and approximate time.",
+        "Is there any additional job or task that is not included above? If so, describe it.",
+        "What, if anything, caused a delay or waiting time today?",
+        "Which activity required rework or correction today? What caused the rework, if known?",
+        "Which activities are performed repeatedly or follow the same steps most days?",
+        "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
+        "What change could make the process clearer, faster, or less repetitive?"
+    };
+    string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    string Minutes(decimal value) => $"{value:0.##} min";
+    string TimeDisplay(string? value) =>
+        TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time.ToString("h:mm tt", CultureInfo.InvariantCulture)
+            : Display(value);
+    string DelayCauseDisplay(string value) => value switch
+    {
+        "A" => "Approval",
+        "B" => "Missing / awaiting information",
+        "C" => "System issue or response",
+        "D" => "External party (customer / vendor)",
+        "E" => "Other (specify)",
+        "N" => "None",
+        _ => Display(value)
+    };
+    var employeeFields = employee?.Fields ?? new EmployeeFormFieldsViewModel();
+    var employeeActivities = employee?.Activities ?? [];
+    var employeeAnswers = employee?.Answers ?? [];
+    var supervisorAnswers = supervisor?.Answers ?? [];
+    var employeeTotalVolume = employeeActivities.Sum(activity => activity.VolumeValue);
+    var employeeTotalDuration = employeeActivities.Sum(activity => activity.DurationMinutes);
+    var employeeTotalWaiting = employeeActivities.Sum(activity => activity.WaitingMinutes);
+    var employeeTotalActive = employeeActivities.Sum(activity => activity.ActiveMinutes);
+    var supervisorRows = supervisor?.Rows ?? [];
+    var supervisorAverageTaskPercentage = supervisorRows.Count == 0 ? 0 : supervisorRows.Average(row => row.TaskPercentage);
+    var supervisorTotalVolume = supervisorRows.Sum(row => row.VolumePerDay);
+    var supervisorTotalAverageMinutes = supervisorRows.Sum(row => row.AverageMinutes);
+    var supervisorAverageTeamPercentage = supervisorRows.Count == 0 ? 0 : supervisorRows.Average(row => row.TeamPercentage);
+    var supervisorAverageReworkPercentage = supervisorRows.Count == 0 ? 0 : supervisorRows.Average(row => row.ReworkPercentage);
+    var supervisorTotalDurationHours = supervisorRows.Sum(row =>
+        row.StartTime.HasValue && row.EndTime.HasValue
+            ? (row.EndTime.Value.ToTimeSpan() - row.StartTime.Value.ToTimeSpan()).TotalHours
+            : 0);
 }
 <!doctype html>
 <html lang="en">
@@ -52,9 +99,116 @@
         </section>
 
         <section class="records-card">
-            <h2>Saved Responses</h2>
-            <pre class="record-json">@Model.FormJson</pre>
+            @if (Model.Type == "Employee" && employee is not null)
+            {
+                <h2>A. Employee Details</h2>
+                <dl class="record-metadata">
+                    <div><dt>Employee Name</dt><dd>@Display(employeeFields.EmployeeName)</dd></div>
+                    <div><dt>Immediate Supervisor</dt><dd>@Display(employeeFields.ImmediateSupervisor)</dd></div>
+                    <div><dt>Total Working Hours</dt><dd>@Display(employeeFields.TotalWorkingHours)</dd></div>
+                </dl>
+            }
+            else if (supervisor is not null)
+            {
+                <h2>A. Manager/Supervisor Information</h2>
+                <dl class="record-metadata">
+                    <div><dt>Manager/Supervisor</dt><dd>@Display(supervisor.SupervisorName)</dd></div>
+                    <div><dt>Team Headcount (FTE)</dt><dd>@supervisor.Headcount.ToString("0.##", CultureInfo.InvariantCulture)</dd></div>
+                    <div><dt>Employees Included</dt><dd>@supervisor.EmployeeCount</dd></div>
+                </dl>
+            }
         </section>
+
+        @if (Model.Type == "Employee" && employee is not null)
+        {
+            <section class="records-card">
+                <h2>B. Activity Log</h2>
+                @if (employeeActivities.Count == 0)
+                {
+                    <p class="records-empty">No activity rows were saved in this form.</p>
+                }
+                else
+                {
+                    <div class="records-table-wrap">
+                        <table class="records-table form-detail-table">
+                            <thead><tr><th>Core Task</th><th>Start–End</th><th>Frequency</th><th>Volume</th><th>Duration</th><th>Waiting / Delay</th><th>Delay Cause</th><th>Active Time</th><th>Average / Transaction</th><th>System / Tool</th><th>Work Mode</th></tr></thead>
+                            <tbody>
+                                @foreach (var activity in employeeActivities)
+                                {
+                                    <tr>
+                                        <td>@(activity.Task == "Other task" ? Display(activity.OtherTask) : Display(activity.Task))</td>
+                                        <td>@TimeDisplay(activity.StartTime) – @TimeDisplay(activity.EndTime)</td>
+                                        <td>@Display(activity.Frequency)</td>
+                                        <td>@Display(activity.Volume)</td>
+                                        <td>@Minutes(activity.DurationMinutes)</td>
+                                        <td>@Minutes(activity.WaitingMinutes)</td>
+                                        <td>@DelayCauseDisplay(activity.DelayCause)@(string.IsNullOrWhiteSpace(activity.OtherDelayCause) ? "" : $": {activity.OtherDelayCause}")</td>
+                                        <td>@Minutes(activity.ActiveMinutes)</td>
+                                        <td>@Minutes(activity.AverageActiveMinutes)</td>
+                                        <td>@Display(activity.SystemUsed)</td>
+                                        <td>@Display(activity.WorkMode)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot><tr><th colspan="3">Totals</th><td>@employeeTotalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@Minutes(employeeTotalDuration)</td><td>@Minutes(employeeTotalWaiting)</td><td>—</td><td>@Minutes(employeeTotalActive)</td><td>@Minutes(employeeTotalVolume == 0 ? 0 : employeeTotalActive / employeeTotalVolume)</td><td colspan="2">—</td></tr></tfoot>
+                        </table>
+                    </div>
+                }
+            </section>
+            <section class="records-card">
+                <h2>C. End-of-Day Questions</h2>
+                @for (var index = 0; index < employeeQuestions.Length; index++)
+                {
+                    <article class="record-answer">
+                        <h3>@(index + 1). @employeeQuestions[index]</h3>
+                        <p>@Display(index < employeeAnswers.Count ? employeeAnswers[index] : null)</p>
+                    </article>
+                }
+            </section>
+        }
+        else if (supervisor is not null)
+        {
+            <section class="records-card">
+                <h2>B. Role / Process Validation</h2>
+                @if (supervisorRows.Count == 0)
+                {
+                    <p class="records-empty">No task rows were saved in this form.</p>
+                }
+                else
+                {
+                    <div class="records-table-wrap">
+                        <table class="records-table form-detail-table">
+                            <thead><tr><th>Task / Process</th><th>Task %</th><th>Frequency</th><th>Volume / Day</th><th>Average Minutes</th><th>Start</th><th>End</th><th>Team %</th><th>Matches Employee Log</th><th>Difference / Remarks</th><th>Waiting Cause</th><th>Rework %</th><th>Work Mode</th><th>Basis</th></tr></thead>
+                            <tbody>
+                                @foreach (var row in supervisorRows)
+                                {
+                                    <tr>
+                                        <td>@Display(row.Task)</td><td>@row.TaskPercentage.ToString("0.##")%</td><td>@Display(row.Frequency)</td>
+                                        <td>@row.VolumePerDay</td><td>@row.AverageMinutes</td>
+                                        <td>@(row.StartTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
+                                        <td>@(row.EndTime?.ToString("hh:mm tt", CultureInfo.InvariantCulture) ?? "—")</td>
+                                        <td>@row.TeamPercentage.ToString("0.##")%</td><td>@Display(row.LogMatch)</td><td>@Display(row.Difference)</td>
+                                        <td>@Display(row.WaitingCause)@(row.WaitingCause == "Other (Specify)" && !string.IsNullOrWhiteSpace(row.OtherCause) ? $": {row.OtherCause}" : "")</td>
+                                        <td>@row.ReworkPercentage.ToString("0.##")%</td><td>@Display(row.WorkMode)</td><td>@Display(row.Basis)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot><tr><th>Totals / Averages</th><td>@supervisorAverageTaskPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>@supervisorTotalVolume</td><td>@supervisorTotalAverageMinutes min</td><td colspan="2">@supervisorTotalDurationHours.ToString("0.00", CultureInfo.InvariantCulture) hours</td><td>@supervisorAverageTeamPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td>—</td><td>—</td><td>—</td><td>@supervisorAverageReworkPercentage.ToString("0.##", CultureInfo.InvariantCulture)%</td><td colspan="2">—</td></tr></tfoot>
+                        </table>
+                    </div>
+                }
+            </section>
+            <section class="records-card">
+                <h2>C. End-of-Day Questions</h2>
+                @for (var index = 0; index < ValidationFormViewModel.Questions.Length; index++)
+                {
+                    <article class="record-answer">
+                        <h3>@(index + 1). @ValidationFormViewModel.Questions[index]</h3>
+                        <p>@Display(index < supervisorAnswers.Count ? supervisorAnswers[index]?.Response : null)</p>
+                    </article>
+                }
+            </section>
+        }
     </main>
     <script src="~/js/button-feedback.js" asp-append-version="true"></script>
 </body>

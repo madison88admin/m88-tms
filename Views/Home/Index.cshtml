@@ -348,7 +348,11 @@
 
             <footer class="form-actions">
                 <div class="save-actions">
-                    <button class="button button-primary" id="saveButton" type="submit">Save As...</button>
+                    @if (Model.SubmissionId.HasValue)
+                    {
+                        <button class="button button-secondary" type="submit" name="saveMode" value="save" formtarget="_self">Save</button>
+                    }
+                    <button class="button button-primary" id="saveButton" type="submit" name="saveMode" value="saveAs">Save As...</button>
                     <button class="button button-logout" id="logoutButton" type="submit" form="logoutForm">Log
                         out</button>
                     </div>

@@ -276,9 +276,9 @@
         return draftQueue;
     }
 
-    async function saveCompletedRecord() {
+    async function saveCompletedRecord(saveAs) {
         const url = new URL(form.dataset.saveUrl, window.location.origin);
-        if (form.dataset.submissionId) url.searchParams.set("id", form.dataset.submissionId);
+        if (!saveAs && form.dataset.submissionId) url.searchParams.set("id", form.dataset.submissionId);
         const response = await fetch(url, {
             method: "POST",
             headers: {
@@ -289,8 +289,8 @@
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(result.message || "The form could not be saved. Check your connection and try again.");
-        if (result.id) form.dataset.submissionId = result.id;
-        draftStatus.textContent = "Completed form saved to your account.";
+        if (!saveAs && result.id) form.dataset.submissionId = result.id;
+        draftStatus.textContent = saveAs ? "A new completed form was saved to your account." : "Completed form saved to your account.";
     }
 
     function scheduleDraft() {
@@ -429,12 +429,26 @@
     });
     form.addEventListener("submit", async event => {
         event.preventDefault();
+        const saveAs = event.submitter?.value !== "save";
+        if (!saveAs && !form.dataset.submissionId) {
+            message.textContent = "This form is not linked to a saved record. Return to My Forms and open it again to edit.";
+            return;
+        }
         if (!taskCatalogLoaded) {
             message.textContent = "The task list is still loading. Please wait a moment and try again.";
             return;
         }
         if (!validateForm()) return;
         clearTimeout(draftTimer);
+        if (!saveAs) {
+            try {
+                await saveCompletedRecord(false);
+                window.location.assign(form.dataset.listUrl);
+            } catch (error) {
+                message.textContent = error.message;
+            }
+            return;
+        }
         const printWindow = window.open("", "_blank");
         if (!printWindow) {
             message.textContent = "Allow pop-ups for this site to open the print view.";
@@ -443,7 +457,7 @@
         printWindow.document.write("<!doctype html><title>Preparing print view</title><p>Preparing your form for printing...</p>");
         try {
             await saveDraft();
-            await saveCompletedRecord();
+            await saveCompletedRecord(true);
         } catch (error) {
             printWindow.close();
             message.textContent = error.message;

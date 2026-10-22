@@ -868,7 +868,12 @@ body.auth-landing {
 .record-metadata div { padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; }
 .record-metadata dt { color: var(--muted); font-size: 11px; font-weight: 700; text-transform: uppercase; }
 .record-metadata dd { margin: 4px 0 0; color: var(--ink); font-weight: 600; }
-.record-json { overflow: auto; max-height: 70vh; margin: 0; padding: 18px; border-radius: 9px; background: #f4f7fa; color: #26384a; font: 12px/1.55 Consolas, "Courier New", monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
+.form-detail-table { min-width: 1120px; font-size: 12px; }
+.form-detail-table th, .form-detail-table td { vertical-align: top; }
+.form-detail-table tfoot th, .form-detail-table tfoot td { border-top: 2px solid var(--line); background: #f4f7fa; font-weight: 700; }
+.record-answer { margin-top: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; }
+.record-answer h3 { margin: 0 0 8px; color: var(--navy); font-size: 14px; }
+.record-answer p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 .records-nav-link { display: inline-flex; align-items: center; min-height: 36px; border: 1px solid #cfe0ed; border-radius: 8px; padding: 0 12px; background: #edf5fa; color: var(--navy); font-size: 12px; font-weight: 700; text-decoration: none; }
 .records-nav-link:hover { background: #e2eff7; }
 

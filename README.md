@@ -23,9 +23,12 @@ Open the HTTPS local URL printed by ASP.NET Core.
    dotnet user-secrets init
    dotnet user-secrets set "Supabase:Url" "https://YOUR_PROJECT_REF.supabase.co"
    dotnet user-secrets set "Supabase:AnonKey" "YOUR_PUBLISHABLE_OR_ANON_KEY"
+   dotnet user-secrets set "Supabase:ServiceRoleKey" "YOUR_SERVER_ONLY_SECRET_KEY"
    ```
 
-5. In Supabase Authentication, enable email confirmations. Set the **Confirm signup** and **Magic Link** templates to include `{{ .Token }}` so they send numeric codes. Supabase's built-in SMTP is for development only and currently sends only to project team addresses, with a 2-email-per-hour limit. To deliver to other addresses, configure custom SMTP in Supabase. Resend currently offers a free tier of 3,000 emails per month (100 per day) and SMTP relay; it requires a verified sending domain.
+   `ServiceRoleKey` is required for the login account lookup and account creation. Keep it server-side only; never expose it in client-side code or commit it. For deployment, set `Supabase__Url`, `Supabase__AnonKey`, and `Supabase__ServiceRoleKey` in the hosting platform's secret settings.
+
+5. In Supabase Authentication, enable email/password sign-in and email confirmations. Set the **Confirm signup** and **Magic Link** templates to include `{{ .Token }}` so they send numeric codes. Supabase's built-in SMTP is for development only and currently sends only to project team addresses, with a 2-email-per-hour limit. To deliver to other addresses, configure custom SMTP in Supabase. Resend currently offers a free tier of 3,000 emails per month (100 per day) and SMTP relay; it requires a verified sending domain.
 6. Run the app. **Create an account** collects an email, role, password, and the emailed verification code. Existing accounts log in with their email and password.
 
 ## Saved forms

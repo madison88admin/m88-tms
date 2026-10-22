@@ -125,7 +125,11 @@ public class HomeController : Controller
                 {
                     Id = record.Id, Type = "Employee", Title = "Employee Workday Record", OwnerName = record.EmployeeName,
                     Department = record.Department, Position = record.Position, StudyDate = record.StudyDate,
-                    CreatedAt = record.CreatedAt, FormJson = JsonSerializer.Serialize(record.FormData, new JsonSerializerOptions { WriteIndented = true })
+                    CreatedAt = record.CreatedAt,
+                    EmployeeForm = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                        ? new EmployeeFormDataViewModel()
+                        : record.FormData.Deserialize<EmployeeFormDataViewModel>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                            ?? new EmployeeFormDataViewModel()
                 });
             }
             if (IsSupervisorAccount())
@@ -136,7 +140,11 @@ public class HomeController : Controller
                 {
                     Id = record.Id, Type = "Supervisor", Title = "Manager/Supervisor Validation Record", OwnerName = record.SupervisorName,
                     Department = record.Department, Position = record.Position, StudyDate = record.StudyDate,
-                    CreatedAt = record.CreatedAt, FormJson = JsonSerializer.Serialize(record.FormData, new JsonSerializerOptions { WriteIndented = true })
+                    CreatedAt = record.CreatedAt,
+                    SupervisorForm = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                        ? new ValidationFormViewModel()
+                        : record.FormData.Deserialize<ValidationFormViewModel>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                            ?? new ValidationFormViewModel()
                 });
             }
             return Forbid();
@@ -257,6 +265,7 @@ public class HomeController : Controller
             {
                 var updated = await _submissions.UpdateEmployeeSubmissionAsync(submission, accessToken, cancellationToken);
                 if (!updated) return NotFound(new { message = "The form was not found in your account." });
+                TempData["FormNotice"] = "Your employee form was updated.";
             }
             else
             {
@@ -315,8 +324,12 @@ public class HomeController : Controller
     [Authorize(Policy = "SupervisorOnly")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
-    public async Task<IActionResult> Save(ValidationFormViewModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> Save(ValidationFormViewModel model, string saveMode = "saveAs", CancellationToken cancellationToken = default)
     {
+        if (saveMode is not ("save" or "saveAs")) return BadRequest();
+        var isEditSave = saveMode == "save";
+        if (isEditSave && !model.SubmissionId.HasValue) return BadRequest();
+
         if (!ModelState.IsValid)
         {
             return View("Index", model);
@@ -326,7 +339,7 @@ public class HomeController : Controller
 
         var submission = new ValidationSubmission
         {
-            Id = model.SubmissionId ?? Guid.NewGuid(),
+            Id = isEditSave ? model.SubmissionId!.Value : Guid.NewGuid(),
             UserId = userId,
             SupervisorName = model.SupervisorName,
             Department = model.Department,
@@ -338,7 +351,7 @@ public class HomeController : Controller
         };
         try
         {
-            if (model.SubmissionId.HasValue)
+            if (isEditSave)
             {
                 if (!await _submissions.UpdateSupervisorSubmissionAsync(submission, accessToken, cancellationToken)) return NotFound();
             }
@@ -360,7 +373,7 @@ public class HomeController : Controller
             return View("Index", model);
         }
 
-        if (!model.SubmissionId.HasValue)
+        if (!isEditSave && !model.SubmissionId.HasValue)
         {
             try
             {
@@ -370,6 +383,12 @@ public class HomeController : Controller
             {
                 _logger.LogWarning(exception, "The submission was saved, but its draft could not be removed.");
             }
+        }
+
+        if (isEditSave)
+        {
+            TempData["FormNotice"] = "Your manager/supervisor form was updated.";
+            return RedirectToAction(nameof(MyForms));
         }
 
         var accountRole = ReportAccountRole();
