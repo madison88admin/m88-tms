@@ -79,10 +79,10 @@
         `<option value="" disabled selected hidden>Choose ${name.toLowerCase()}</option>${values.map(([label, value]) => `<option value="${value}">${label}</option>`).join("")}</select>`;
 
     const timeRange = () =>
-        '<td><div class="time-range-editor" data-time-range><label class="time-period-label" for="Rows_INDEX__StartTimePicker">Start</label>' +
+        '<td><div class="time-range-editor" data-time-range>' +
             '<input id="Rows_INDEX__StartTimePicker" class="time-picker" type="time" step="60" aria-label="Start time" required>' +
             '<input type="hidden" name="Rows[INDEX].StartTime" id="Rows_INDEX__StartTime" class="time-value"></div></td>' +
-        '<td><div class="time-range-editor" data-time-range><label class="time-period-label" for="Rows_INDEX__EndTimePicker">End</label>' +
+        '<td><div class="time-range-editor" data-time-range>' +
             '<input id="Rows_INDEX__EndTimePicker" class="time-picker" type="time" step="60" aria-label="End time" required>' +
             '<input type="hidden" name="Rows[INDEX].EndTime" id="Rows_INDEX__EndTime" class="time-value"></div>' +
             '<span class="field-error" data-time-error></span></td>';
@@ -404,91 +404,6 @@
         if (!form.checkValidity()) return;
         clearTimeout(draftTimeout);
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
-    });
-
-    const exportButton = document.getElementById("saveButton");
-    exportButton?.addEventListener("click", async () => {
-        for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
-        if (form.querySelector(".core-task:disabled") || !form.reportValidity()) {
-            showSaveMessage("Please complete the form before exporting it to Excel.");
-            return;
-        }
-
-        const taskRows = [...rows.querySelectorAll(".task-row")];
-        const questionFields = [...form.querySelectorAll('textarea[name^="Answers["]')];
-        const questions = questionFields.map(field => field.labels?.[0]?.textContent?.replace("*", "").trim() || "");
-        const taskHeaders = [
-            "B - Task / Process", "B - Task Percentage", "B - Frequency", "B - Volume (No. per Day)",
-            "B - Average Minutes / Instance", "B - Start-End Time", "B - Percentage of Team Performing",
-            "B - Consistent with Employee Log", "B - Difference / Remarks", "B - Main Waiting Cause",
-            "B - Rework Percentage", "B - Work Mode", "B - Basis"
-        ];
-        const read = (row, selector) => row.querySelector(selector)?.value || "";
-        const timeWithMeridiem = value => {
-            const match = /^(\d{1,2}):(\d{2})/.exec(value);
-            if (!match) return value;
-            const hour = Number(match[1]);
-            return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
-        };
-        const taskValues = taskRows.map(row => {
-            const times = row.querySelectorAll(".time-value");
-            const waitingCause = read(row, 'select[name$=".WaitingCause"]');
-            const otherCause = read(row, 'input[name$=".OtherCause"]');
-            return [
-                read(row, ".core-task"), read(row, 'input[name$=".TaskPercentage"]'), read(row, 'select[name$=".Frequency"]'),
-                read(row, 'input[name$=".VolumePerDay"]'), read(row, 'input[name$=".AverageMinutes"]'),
-                `${timeWithMeridiem(times[0]?.value || "")} - ${timeWithMeridiem(times[1]?.value || "")}`,
-                read(row, 'input[name$=".TeamPercentage"]'), read(row, 'select[name$=".LogMatch"]'),
-                read(row, 'input[name$=".Difference"]'), otherCause ? `${waitingCause}: ${otherCause}` : waitingCause,
-                read(row, 'input[name$=".ReworkPercentage"]'), read(row, 'select[name$=".WorkMode"]'),
-                read(row, 'select[name$=".Basis"]')
-            ];
-        });
-        const headers = [
-            "Date and Time the Form Was Saved/Completed", "Email Account/Registered Account", "A - Manager/Supervisor Name",
-            "A - Department/Team", "A - Position/Role", "A - Team Headcount (FTE)", "A - Employees Included", "A - Study Date",
-            ...taskValues.flatMap((_, index) => taskHeaders.map(label => index === 0 ? label : `${label} (Activity ${index + 1})`)),
-            ...questions.map((question, index) => `C - ${index + 1}. ${question}`)
-        ];
-        const now = new Date();
-        const pad = number => String(number).padStart(2, "0");
-        const values = [
-            `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} - ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
-            form.dataset.accountEmail,
-            read(form, "#SupervisorName"), read(form, "#Department"), read(form, "#Position"), read(form, "#Headcount"),
-            read(form, "#EmployeeCount"), read(form, "#StudyDate").replaceAll("-", "/"),
-            ...taskValues.flat(),
-            ...questionFields.map(field => field.value)
-        ].map(value => String(value ?? ""));
-        exportButton.disabled = true;
-        try {
-            const response = await fetch(form.dataset.excelUrl, {
-                method: "POST",
-                headers: { "Content-Type": "application/json", "RequestVerificationToken": token || "" },
-                body: JSON.stringify({ rows: [headers, values] })
-            });
-            if (!response.ok) {
-                const result = await response.json().catch(() => ({}));
-                throw new Error(result.message || `Excel export failed (${response.status}).`);
-            }
-            if (!response.headers.get("Content-Type")?.startsWith("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"))
-                throw new Error("The Excel export response was not a workbook. Please sign in again and retry.");
-            const blob = await response.blob();
-            const anchor = document.createElement("a");
-            const date = new Date();
-            anchor.href = URL.createObjectURL(blob);
-            anchor.download = `ManagerForm_${read(form, "#Department").replace(/[^a-z0-9]+/gi, "_")}_${date.getFullYear()}${pad(date.getMonth() + 1)}${pad(date.getDate())}.xlsx`;
-            document.body.append(anchor);
-            anchor.click();
-            anchor.remove();
-            setTimeout(() => URL.revokeObjectURL(anchor.href), 0);
-            showSaveMessage("Excel file downloaded.");
-        } catch (error) {
-            showSaveMessage(error.message || "The Excel file could not be created.");
-            console.error("Could not export the manager/supervisor form to Excel.", error);
-        } finally {
-            exportButton.disabled = false;
-        }
     });
 
     function timeToMinutes(value) {

@@ -219,7 +219,6 @@
                                     asp-validation-for="Rows[i].AverageMinutes" class="field-error"></span></td>
                                     <td>
                                         <div class="time-range-editor" data-time-range>
-                                            <label class="time-period-label" for="Rows_@(i)__StartTimePicker">Start</label>
                                             <input id="Rows_@(i)__StartTimePicker" class="time-picker" type="time" step="60"
                                                    aria-label="Start time" required />
                                             <input type="hidden" asp-for="Rows[i].StartTime" class="time-value" />
@@ -228,7 +227,6 @@
                                     </td>
                                     <td>
                                         <div class="time-range-editor" data-time-range>
-                                            <label class="time-period-label" for="Rows_@(i)__EndTimePicker">End</label>
                                             <input id="Rows_@(i)__EndTimePicker" class="time-picker" type="time" step="60"
                                                    aria-label="End time" required />
                                             <input type="hidden" asp-for="Rows[i].EndTime" class="time-value" />
@@ -356,7 +354,6 @@
                         <button class="button button-secondary" type="submit" name="saveMode" value="save" formtarget="_self">Save</button>
                     }
                     <button class="button button-primary" type="submit" name="saveMode" value="submit" formtarget="_self">Submit</button>
-                    <button class="button button-secondary" id="saveButton" type="button">Save As Excel</button>
                     <button class="button button-logout" id="logoutButton" type="submit" form="logoutForm">Log
                         out</button>
                     </div>

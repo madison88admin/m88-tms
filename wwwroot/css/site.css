@@ -181,7 +181,6 @@ input.invalid-field, select.invalid-field, textarea.invalid-field { border-color
 .compact-suffix input { min-width: 55px; }
 .compact-suffix span { padding: 0 7px; }
 .time-range-editor { display: grid; gap: 4px; min-width: 0; }
-.time-period-label { display: block; margin: 1px 0 0; color: #40566d; font-size: 10px; font-weight: 700; }
 .task-table .time-picker { min-width: 0; width: 100%; min-height: 32px; padding: 4px; font-size: 11px; }
 .time-range-editor .time-value { display: none; }
 .time-range-editor + .field-error:empty { display: none; }
@@ -193,7 +192,7 @@ input.invalid-field, select.invalid-field, textarea.invalid-field { border-color
 
 .table-footer { display: flex; align-items: center; justify-content: space-between; gap: 18px; }
 .table-footer .field-hint { margin: 0; }
-.button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 8px; padding: 0 17px; cursor: pointer; font-size: 12px; font-weight: 700; transition: background .15s ease, transform .15s ease; }
+.button { display: inline-flex; min-height: 42px; align-items: center; justify-content: center; gap: 9px; border: 0; border-radius: 8px; padding: 0 17px; cursor: pointer; font-size: 12px; font-weight: 700; text-decoration: none; transition: background .15s ease, transform .15s ease; }
 .button:hover { transform: translateY(-1px); }
 .button-secondary { border: 1px solid #cfe0ed; background: #edf5fa; color: var(--navy); }
 .button-secondary:hover { background: #e2eff7; }
@@ -877,7 +876,7 @@ body.auth-landing {
 .records-table th, .records-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 .records-table th { background: #f4f7fa; color: #4f6478; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
 .record-row-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
-.record-row-actions a, .record-delete { border: 0; padding: 0; background: none; color: #175c80; cursor: pointer; font: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: 2px; }
+.record-row-actions a, .record-delete { border: 0; padding: 0; background: none; color: #175c80; cursor: pointer; font: inherit; font-weight: 700; text-decoration: none; }
 .record-delete { color: #a23f37; }
 .record-metadata { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; margin: 0; }
 .record-metadata div { padding: 13px; border: 1px solid var(--line); border-radius: 8px; background: #f8fafc; }

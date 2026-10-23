@@ -61,7 +61,7 @@ input[readonly] { background: #f1f5f8; }
 .form-footer { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 14px; }
 .draft-status { margin: 0; color: var(--muted); font-size: 12px; }
 .footer-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-left: auto; }
-.button { min-height: 40px; padding: 9px 15px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 700; }
+.button { min-height: 40px; padding: 9px 15px; border: 0; border-radius: 7px; cursor: pointer; font-weight: 700; text-decoration: none; }
 .button-primary { background: var(--navy); color: #fff; }
 .button-primary:hover { background: #0e2f4a; }
 .button-secondary { border: 1px solid #cbd7e2; background: #fff; color: var(--navy); }
