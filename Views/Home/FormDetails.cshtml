@@ -71,23 +71,9 @@
                 <p>Saved @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
             </div>
             <nav class="records-nav" aria-label="Record actions">
-                @if (Model.Type == "Employee" && isSupervisorAccount)
+                @if (!(Model.Type == "Employee" && isSupervisorAccount))
                 {
-                    <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Back to Employee Forms</a>
-                }
-                else if (Model.Type == "Employee")
-                {
-                    <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back to My Forms</a>
                     <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
-                }
-                else
-                {
-                    <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back to My Forms</a>
-                    <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
-                }
-                @if (Model.Type == "Employee" && isSupervisorAccount)
-                {
-                    <button class="button button-secondary" type="button" onclick="window.print()">View / Save PDF</button>
                 }
             </nav>
         </header>
@@ -225,6 +211,21 @@
                 }
             </section>
         }
+        <div class="records-export-actions records-details-actions">
+            <button class="button button-secondary" type="button" onclick="window.print()">Save As PDF</button>
+            @if (Model.Type == "Employee" && isSupervisorAccount)
+            {
+                <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Back</a>
+            }
+            else if (Model.Type == "Employee")
+            {
+                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back</a>
+            }
+            else
+            {
+                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back</a>
+            }
+        </div>
     </main>
     <script src="~/js/button-feedback.js" asp-append-version="true"></script>
 </body>

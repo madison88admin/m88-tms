@@ -92,20 +92,23 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         }
     }
 
-    public async Task CreateAccountAsync(string email, string password, string role, CancellationToken cancellationToken = default)
+    public async Task CreateAccountAsync(string email, string password, string role, string department, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
         EnsureServiceRoleConfigured();
 
         if (role is not ("Employee" or "Supervisor" or "Manager"))
             throw new ArgumentException("Choose Employee, Supervisor, or Manager.", nameof(role));
+        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+            throw new ArgumentException("Choose a valid department.", nameof(department));
 
         using var request = CreateRequest(HttpMethod.Post, "/auth/v1/admin/users", new
         {
             email,
             password,
             email_confirm = true,
-            app_metadata = new { account_type = role }
+            app_metadata = new { account_type = role },
+            user_metadata = new { department }
         }, _settings.ServiceRoleKey);
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
@@ -131,12 +134,21 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
             && ValidationFormViewModel.DepartmentRoles.ContainsKey(configuredDepartment)
                 ? configuredDepartment
                 : string.Empty;
+        var profileDepartment = user.TryGetProperty("user_metadata", out var userMetadata)
+            && userMetadata.ValueKind == JsonValueKind.Object
+            && userMetadata.TryGetProperty("department", out var profileDepartmentValue)
+            && profileDepartmentValue.ValueKind == JsonValueKind.String
+            && profileDepartmentValue.GetString() is { } selectedDepartment
+            && ValidationFormViewModel.DepartmentRoles.ContainsKey(selectedDepartment)
+                ? selectedDepartment
+                : string.Empty;
         return new SupabaseUserSession(
             user.GetProperty("id").GetGuid(),
             user.GetProperty("email").GetString() ?? email,
             root.GetProperty("access_token").GetString() ?? throw new InvalidOperationException("Supabase did not return an access token."),
             accountType,
-            department);
+            department,
+            profileDepartment);
     }
 
     public async Task<string> GeneratePasswordRecoveryLinkAsync(

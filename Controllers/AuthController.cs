@@ -75,6 +75,8 @@ public sealed class AuthController(
             };
             if (!string.IsNullOrWhiteSpace(session.Department))
                 claims.Add(new Claim("department", session.Department));
+            if (!string.IsNullOrWhiteSpace(session.ProfileDepartment))
+                claims.Add(new Claim("profile_department", session.ProfileDepartment));
             await HttpContext.SignInAsync("SupervisorCookie", new ClaimsPrincipal(new ClaimsIdentity(claims, "SupervisorCookie")));
             return session.AccountType == "Employee"
                 ? RedirectToAction("Employee", "Home")
@@ -384,7 +386,7 @@ public sealed class AuthController(
                 return View(model);
             }
 
-            await auth.CreateAccountAsync(model.Email, model.Password, model.Role, cancellationToken);
+            await auth.CreateAccountAsync(model.Email, model.Password, model.Role, model.Department, cancellationToken);
             TempData["AuthSuccess"] = "Your account has been created. You can now log in.";
             return RedirectToAction(nameof(Landing));
         }

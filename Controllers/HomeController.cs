@@ -42,6 +42,8 @@ public class HomeController : Controller
                 ViewData["DraftError"] = "Your saved draft could not be loaded. You can continue editing and it will be saved again.";
             }
         }
+        if (string.IsNullOrWhiteSpace(model.Department))
+            model.Department = User.FindFirstValue("profile_department") ?? string.Empty;
         return View(model);
     }
 
@@ -50,6 +52,7 @@ public class HomeController : Controller
     {
         ViewData["EmployeeUserId"] = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
         ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+        ViewData["EmployeeProfileDepartment"] = User.FindFirstValue("profile_department") ?? string.Empty;
         var draft = JsonSerializer.SerializeToElement<object?>(null);
         if (!newForm && GetIdentity(out var userId, out var accessToken))
         {

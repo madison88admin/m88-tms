@@ -481,10 +481,14 @@
         }
         const restored = restoreDraft(savedDraft);
         if (!restored) {
-            updatePositions();
+            updatePositions(form.dataset.defaultDepartment || "");
             addRow();
             draftStatus.textContent = "Draft autosaves to your account as you work.";
         } else {
+            if (!department.value && form.dataset.defaultDepartment) {
+                department.value = form.dataset.defaultDepartment;
+                updatePositions();
+            }
             draftStatus.textContent = "Your saved employee draft was restored.";
         }
         updateTotals();

@@ -41,6 +41,17 @@
                             <span asp-validation-for="Email" class="field-error" data-email-error role="alert"></span>
                         </div>
                         <div class="field">
+                            <label asp-for="Department">Department</label>
+                            <select asp-for="Department" required>
+                                <option value="" disabled>Select department</option>
+                                @foreach (var department in SupervisorValidation.Models.ValidationFormViewModel.DepartmentRoles.Keys)
+                                {
+                                    <option value="@department">@department</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Department" class="field-error"></span>
+                        </div>
+                        <div class="field">
                             <label asp-for="Role">Account Type</label>
                             <select asp-for="Role" required>
                                 <option value="" disabled selected hidden>Select account type</option>

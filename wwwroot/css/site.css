@@ -902,7 +902,7 @@ body.auth-landing {
 }
 
 @media print {
-    .records-pdf-toolbar, .employee-pdf-back, .records-pdf-back, .records-nav { display: none !important; }
+    .records-pdf-toolbar, .employee-pdf-back, .records-pdf-back, .records-nav, .records-details-actions { display: none !important; }
     .employee-pdf-record[hidden] { display: none !important; }
     .employee-pdf-record { break-after: page; box-shadow: none; }
     .form-detail-table { min-width: 0; font-size: 8px; }

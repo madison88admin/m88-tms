@@ -32,7 +32,9 @@ Password login requires email/password sign-in to be enabled for the Supabase pr
 
 ### Manager/supervisor department access
 
-Employee Forms access is limited to the department assigned to the manager or supervisor's Supabase Auth `app_metadata.department`. Set this value through a trusted administrator process (Supabase Auth user management or the Auth Admin API) to an exact department name from `ValidationFormViewModel.DepartmentRoles`, for example `Information Technology`. Do not put the assignment in user-editable `user_metadata`; the application only trusts the server-controlled `app_metadata` value. After assigning or changing it, have the account sign out and back in so the application refreshes its department claim. Accounts without a valid assignment cannot read employee responses.
+Registration collects a department and stores it as user-provided Supabase Auth `user_metadata.department`. After sign-in, the selected department pre-fills blank employee and manager/supervisor forms; an existing draft's department is preserved. This profile value does not grant department access and must not be treated as trusted.
+
+Employee Forms access is limited to the department assigned to the manager or supervisor's Supabase Auth `app_metadata.department`. Set this value through a trusted administrator process (Supabase Auth user management or the Auth Admin API) to an exact department name from `ValidationFormViewModel.DepartmentRoles`, for example `Information Technology`. Do not copy a self-reported `user_metadata.department` value into `app_metadata` without verifying the assignment. After assigning or changing it, have the account sign out and back in so the application refreshes its department claim. Accounts without a valid assignment cannot read employee responses.
 
 The server uses `Supabase:ServiceRoleKey` to query employee submissions filtered by the assigned department. The key must remain in server-side secrets and must never be sent to a browser.
 

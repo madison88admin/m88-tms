@@ -57,6 +57,7 @@
                               data-save-url="@Url.Action("SaveEmployeeSubmission", "Home")"
                               data-excel-url="@Url.Action("ExportFormsExcel", "Home")"
                               data-account-email="@ViewData["EmployeeAccountEmail"]"
+                              data-default-department="@ViewData["EmployeeProfileDepartment"]"
                               data-list-url="@Url.Action("MyForms", "Home")"
                               data-submission-id="@ViewData["EmployeeSubmissionId"]" novalidate>
                             @Html.AntiForgeryToken()
