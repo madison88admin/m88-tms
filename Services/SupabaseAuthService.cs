@@ -151,74 +151,48 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
             profileDepartment);
     }
 
-    public async Task<string> GeneratePasswordRecoveryLinkAsync(
+    public async Task<string> GeneratePasswordRecoveryAccessTokenAsync(
         string email,
-        string redirectTo,
         CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
         EnsureServiceRoleConfigured();
-        var path = $"/auth/v1/admin/generate_link?redirect_to={Uri.EscapeDataString(redirectTo)}";
-        using var request = CreateRequest(
+        using var generateRequest = CreateRequest(
             HttpMethod.Post,
-            path,
-            new { type = "recovery", email, redirect_to = redirectTo },
+            "/auth/v1/admin/generate_link",
+            new { type = "recovery", email = email.Trim() },
             _settings.ServiceRoleKey);
-        using var response = await http.SendAsync(request, cancellationToken);
-        await EnsureSuccessAsync(response, cancellationToken);
-
-        using var json = await JsonDocument.ParseAsync(
-            await response.Content.ReadAsStreamAsync(cancellationToken),
+        using var generateResponse = await http.SendAsync(generateRequest, cancellationToken);
+        await EnsureSuccessAsync(generateResponse, cancellationToken);
+        using var generatedJson = await JsonDocument.ParseAsync(
+            await generateResponse.Content.ReadAsStreamAsync(cancellationToken),
             cancellationToken: cancellationToken);
-        if (!json.RootElement.TryGetProperty("action_link", out var actionLink)
-            || actionLink.ValueKind != JsonValueKind.String
-            || !Uri.TryCreate(actionLink.GetString(), UriKind.Absolute, out var linkUri)
-            || linkUri.Scheme != Uri.UriSchemeHttps)
-        {
-            throw new InvalidOperationException("Supabase did not return a valid HTTPS password recovery link.");
-        }
 
-        var linkBuilder = new UriBuilder(linkUri);
-        var query = Microsoft.AspNetCore.WebUtilities.QueryHelpers.ParseQuery(linkUri.Query);
-        var queryParts = query
-            .Where(parameter => !string.Equals(parameter.Key, "redirect_to", StringComparison.OrdinalIgnoreCase))
-            .SelectMany(parameter => parameter.Value.Select(value =>
-                $"{Uri.EscapeDataString(parameter.Key)}={Uri.EscapeDataString(value ?? string.Empty)}"))
-            .Append($"redirect_to={Uri.EscapeDataString(redirectTo)}");
-        linkBuilder.Query = string.Join("&", queryParts);
-        return linkBuilder.Uri.AbsoluteUri;
-    }
+        var generated = generatedJson.RootElement;
+        var tokenHash = generated.TryGetProperty("hashed_token", out var topLevelHash)
+            ? topLevelHash.GetString()
+            : generated.TryGetProperty("properties", out var properties)
+                && properties.TryGetProperty("hashed_token", out var propertyHash)
+                    ? propertyHash.GetString()
+                    : null;
+        if (string.IsNullOrWhiteSpace(tokenHash))
+            throw new InvalidOperationException("Supabase did not return a recovery token hash.");
 
-    public async Task ResetPasswordAsync(string tokenHash, string password, CancellationToken cancellationToken = default)
-    {
-        using var verificationResponse = await Request(
+        using var verifyResponse = await Request(
             HttpMethod.Post,
             "/auth/v1/verify",
             new { token_hash = tokenHash, type = "recovery" },
             cancellationToken);
-        try
-        {
-            await EnsureSuccessAsync(verificationResponse, cancellationToken);
-        }
-        catch (SupabaseAuthException exception) when (exception.StatusCode is
-            System.Net.HttpStatusCode.BadRequest or
-            System.Net.HttpStatusCode.Unauthorized or
-            System.Net.HttpStatusCode.Forbidden or
-            System.Net.HttpStatusCode.UnprocessableEntity)
-        {
-            throw new SupabaseRecoveryTokenException(exception.StatusCode, exception);
-        }
-
-        using var json = await JsonDocument.ParseAsync(
-            await verificationResponse.Content.ReadAsStreamAsync(cancellationToken),
+        await EnsureSuccessAsync(verifyResponse, cancellationToken);
+        using var verifiedJson = await JsonDocument.ParseAsync(
+            await verifyResponse.Content.ReadAsStreamAsync(cancellationToken),
             cancellationToken: cancellationToken);
-        var accessToken = json.RootElement.TryGetProperty("access_token", out var token)
-            ? token.GetString()
-            : null;
-        if (string.IsNullOrWhiteSpace(accessToken))
+        if (!verifiedJson.RootElement.TryGetProperty("access_token", out var accessToken)
+            || accessToken.ValueKind != JsonValueKind.String
+            || string.IsNullOrWhiteSpace(accessToken.GetString()))
             throw new InvalidOperationException("Supabase did not return a recovery access token.");
 
-        await UpdatePasswordAsync(accessToken, password, cancellationToken);
+        return accessToken.GetString()!;
     }
 
     public async Task ResetPasswordWithAccessTokenAsync(string accessToken, string password, CancellationToken cancellationToken = default)

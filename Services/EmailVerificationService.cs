@@ -14,10 +14,6 @@ public sealed class EmailVerificationService(
     IOptions<OtpOptions> otpOptions)
     : IEmailVerificationService
 {
-    private static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
-    private static readonly TimeSpan ResendCooldown = TimeSpan.FromSeconds(60);
-    private const int MaximumAttempts = 5;
-
     private readonly EmailSettings _email = emailOptions.Value;
     private readonly OtpOptions _otp = otpOptions.Value;
 
@@ -27,23 +23,39 @@ public sealed class EmailVerificationService(
         string email,
         CancellationToken cancellationToken = default)
     {
-        EnsureSmtpConfigured();
+        await SendCodeAsync(email, "registration", cancellationToken);
+    }
 
-        if (Encoding.UTF8.GetByteCount(_otp.SigningKey ?? string.Empty) < 32)
-            throw new InvalidOperationException("Otp:SigningKey must contain at least 32 bytes; configure it in User Secrets or environment variables.");
+    public async Task SendPasswordResetCodeAsync(
+        string email,
+        CancellationToken cancellationToken = default)
+    {
+        await SendCodeAsync(email, "password-recovery", cancellationToken);
+    }
+
+    private async Task SendCodeAsync(
+        string email,
+        string purpose,
+        CancellationToken cancellationToken)
+    {
+        EnsureSmtpConfigured();
+        EnsureOtpConfigured();
 
         var normalizedEmail = email.Trim().ToLowerInvariant();
 
-        var cooldownKey = $"otp-cooldown:{normalizedEmail}";
-        var codeKey = $"otp-code:{normalizedEmail}";
+        var cooldown = TimeSpan.FromSeconds(_otp.ResendCooldownSeconds);
+        var cooldownKey = $"otp-cooldown:{purpose}:{normalizedEmail}";
+        var codeKey = GetCodeKey(purpose, normalizedEmail);
 
         lock (CacheLock)
         {
             if (cache.TryGetValue(cooldownKey, out _))
-                throw new OtpRateLimitException("Please wait before requesting another code.", (int)ResendCooldown.TotalSeconds);
+                throw new OtpRateLimitException("Please wait before requesting another code.", _otp.ResendCooldownSeconds);
 
-            cache.Set(cooldownKey, true, ResendCooldown);
+            cache.Set(cooldownKey, true, cooldown);
             cache.Remove(codeKey);
+            if (purpose == "password-recovery")
+                ClearPasswordResetTicketForEmail(normalizedEmail);
         }
 
         var code = RandomNumberGenerator
@@ -54,8 +66,8 @@ public sealed class EmailVerificationService(
         {
             await SendMessageAsync(
                 normalizedEmail,
-                "Madison 88 Verification Code",
-                $"Your verification code is {code}. It expires in 10 minutes.",
+                purpose == "password-recovery" ? "Madison88 Password Reset Code" : "Madison 88 Verification Code",
+                $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.",
                 cancellationToken);
         }
         catch
@@ -67,37 +79,12 @@ public sealed class EmailVerificationService(
             throw;
         }
 
-        var state = new OtpState(HashCode(normalizedEmail, code));
+        var state = new OtpState(HashCode(purpose, normalizedEmail, code));
 
         lock (CacheLock)
         {
-            cache.Set(codeKey, state, CodeLifetime);
+            cache.Set(codeKey, state, TimeSpan.FromMinutes(_otp.CodeLifetimeMinutes));
         }
-    }
-
-    public async Task SendPasswordResetLinkAsync(
-        string email,
-        string resetLink,
-        CancellationToken cancellationToken = default)
-    {
-        EnsureSmtpConfigured();
-        if (!MailAddress.TryCreate(email, out var recipient))
-            throw new ArgumentException("A valid recipient email address is required.", nameof(email));
-        if (!Uri.TryCreate(resetLink, UriKind.Absolute, out var resetUri)
-            || resetUri.Scheme != Uri.UriSchemeHttps)
-            throw new ArgumentException("A valid HTTPS password reset link is required.", nameof(resetLink));
-
-        var body = string.Join(
-            Environment.NewLine + Environment.NewLine,
-            "We received a request to change the password for your Madison88 account.",
-            $"Choose a new password using this link: {resetLink}",
-            "This link can only be used once. If you did not request a password change, you can ignore this email.");
-
-        await SendMessageAsync(
-            recipient.Address,
-            "Madison88 Password Reset",
-            body,
-            cancellationToken);
     }
 
     public Task<OtpVerificationResult> VerifyCodeAsync(
@@ -105,20 +92,54 @@ public sealed class EmailVerificationService(
         string code,
         CancellationToken cancellationToken = default)
     {
-        var key = $"otp-code:{email.Trim().ToLowerInvariant()}";
+        return VerifyCodeAsync(email, code, "registration", cancellationToken);
+    }
+
+    public async Task<(OtpVerificationResult Result, string? ResetTicket)> VerifyPasswordResetCodeAsync(
+        string email,
+        string code,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await VerifyCodeAsync(email, code, "password-recovery", cancellationToken);
+        if (result != OtpVerificationResult.Verified)
+            return (result, null);
+
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var ticket = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32))
+            .TrimEnd('=')
+            .Replace('+', '-')
+            .Replace('/', '_');
+        lock (CacheLock)
+        {
+            ClearPasswordResetTicketForEmail(normalizedEmail);
+            cache.Set(GetTicketKey(ticket), new PasswordResetTicketState(normalizedEmail), TimeSpan.FromMinutes(_otp.CodeLifetimeMinutes));
+            cache.Set(GetEmailTicketKey(normalizedEmail), ticket, TimeSpan.FromMinutes(_otp.CodeLifetimeMinutes));
+        }
+        return (OtpVerificationResult.Verified, ticket);
+    }
+
+    private Task<OtpVerificationResult> VerifyCodeAsync(
+        string email,
+        string code,
+        string purpose,
+        CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        EnsureOtpConfigured();
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var key = GetCodeKey(purpose, normalizedEmail);
 
         lock (CacheLock)
         {
             if (!cache.TryGetValue(key, out OtpState? state) || state is null)
             {
-                return Task.FromResult(
-                    OtpVerificationResult.NotFoundOrExpired);
+                return Task.FromResult(OtpVerificationResult.NotFoundOrExpired);
             }
 
             state.Attempts++;
 
             var suppliedHash = Convert.FromHexString(
-                HashCode(email.Trim().ToLowerInvariant(), code));
+                HashCode(purpose, normalizedEmail, code));
 
             var expectedHash = Convert.FromHexString(state.Hash);
 
@@ -132,10 +153,9 @@ public sealed class EmailVerificationService(
                     OtpVerificationResult.Verified);
             }
 
-            if (state.Attempts >= MaximumAttempts)
+            if (state.Attempts >= _otp.MaximumAttempts)
             {
                 cache.Remove(key);
-
                 return Task.FromResult(
                     OtpVerificationResult.AttemptsExceeded);
             }
@@ -143,6 +163,98 @@ public sealed class EmailVerificationService(
             return Task.FromResult(
                 OtpVerificationResult.Invalid);
         }
+    }
+
+    public bool HasValidPasswordResetTicket(string? resetTicket)
+    {
+        if (!IsValidTicketFormat(resetTicket)) return false;
+        lock (CacheLock)
+            return cache.TryGetValue(GetTicketKey(resetTicket!), out PasswordResetTicketState? ticket)
+                && ticket is not null
+                && !string.IsNullOrWhiteSpace(ticket.RecoveryAccessToken);
+    }
+
+    public bool SetPasswordResetAccessToken(string resetTicket, string accessToken)
+    {
+        if (!IsValidTicketFormat(resetTicket) || string.IsNullOrWhiteSpace(accessToken))
+            return false;
+        lock (CacheLock)
+        {
+            var ticketKey = GetTicketKey(resetTicket!);
+            if (!cache.TryGetValue(ticketKey, out PasswordResetTicketState? ticket) || ticket is null)
+                return false;
+            if (!cache.TryGetValue(GetEmailTicketKey(ticket.Email), out string? currentTicket)
+                || !string.Equals(currentTicket, resetTicket, StringComparison.Ordinal))
+                return false;
+
+            ticket.RecoveryAccessToken = accessToken;
+            return true;
+        }
+    }
+
+    public string? ConsumePasswordResetAccessToken(string? resetTicket)
+    {
+        if (!IsValidTicketFormat(resetTicket)) return null;
+        lock (CacheLock)
+        {
+            var ticketKey = GetTicketKey(resetTicket!);
+            if (!cache.TryGetValue(ticketKey, out PasswordResetTicketState? ticket)
+                || ticket is null
+                || string.IsNullOrWhiteSpace(ticket.RecoveryAccessToken))
+                return null;
+
+            cache.Remove(ticketKey);
+            var emailTicketKey = GetEmailTicketKey(ticket.Email);
+            if (cache.TryGetValue(emailTicketKey, out string? currentTicket)
+                && string.Equals(currentTicket, resetTicket, StringComparison.Ordinal))
+                cache.Remove(emailTicketKey);
+            return ticket.RecoveryAccessToken;
+        }
+    }
+
+    public void RemovePasswordResetTicket(string? resetTicket)
+    {
+        if (!IsValidTicketFormat(resetTicket)) return;
+        lock (CacheLock)
+        {
+            var ticketKey = GetTicketKey(resetTicket!);
+            if (!cache.TryGetValue(ticketKey, out PasswordResetTicketState? ticket) || ticket is null)
+                return;
+
+            cache.Remove(ticketKey);
+            var emailTicketKey = GetEmailTicketKey(ticket.Email);
+            if (cache.TryGetValue(emailTicketKey, out string? currentTicket)
+                && string.Equals(currentTicket, resetTicket, StringComparison.Ordinal))
+                cache.Remove(emailTicketKey);
+        }
+    }
+
+    private void ClearPasswordResetTicketForEmail(string normalizedEmail)
+    {
+        var emailTicketKey = GetEmailTicketKey(normalizedEmail);
+        if (cache.TryGetValue(emailTicketKey, out string? existingTicket) && !string.IsNullOrWhiteSpace(existingTicket))
+            cache.Remove(GetTicketKey(existingTicket));
+        cache.Remove(emailTicketKey);
+    }
+
+    private static string GetCodeKey(string purpose, string normalizedEmail) => $"otp-code:{purpose}:{normalizedEmail}";
+    private static string GetTicketKey(string ticket) => $"password-reset-ticket:{ticket}";
+    private static string GetEmailTicketKey(string normalizedEmail) => $"password-reset-email-ticket:{normalizedEmail}";
+
+    private static bool IsValidTicketFormat(string? ticket) =>
+        ticket is { Length: 43 } && ticket.All(character =>
+            char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+
+    private void EnsureOtpConfigured()
+    {
+        if (Encoding.UTF8.GetByteCount(_otp.SigningKey ?? string.Empty) < 32)
+            throw new InvalidOperationException("Otp:SigningKey must contain at least 32 bytes; configure it in User Secrets or environment variables.");
+        if (_otp.CodeLifetimeMinutes is < 5 or > 10)
+            throw new InvalidOperationException("Otp:CodeLifetimeMinutes must be between 5 and 10.");
+        if (_otp.MaximumAttempts is < 1 or > 10)
+            throw new InvalidOperationException("Otp:MaximumAttempts must be between 1 and 10.");
+        if (_otp.ResendCooldownSeconds is < 30 or > 3600)
+            throw new InvalidOperationException("Otp:ResendCooldownSeconds must be between 30 and 3600.");
     }
 
 
@@ -201,11 +313,12 @@ public sealed class EmailVerificationService(
     }
 
     private string HashCode(
+        string purpose,
         string email,
         string code)
     {
         var key = Encoding.UTF8.GetBytes(_otp.SigningKey);
-        var value = Encoding.UTF8.GetBytes($"{email}:{code}");
+        var value = Encoding.UTF8.GetBytes($"{purpose}:{email}:{code}");
 
         return Convert.ToHexString(
             HMACSHA256.HashData(key, value));
@@ -215,5 +328,11 @@ public sealed class EmailVerificationService(
     {
         public string Hash { get; } = hash;
         public int Attempts { get; set; }
+    }
+
+    private sealed class PasswordResetTicketState(string email)
+    {
+        public string Email { get; } = email;
+        public string? RecoveryAccessToken { get; set; }
     }
 }

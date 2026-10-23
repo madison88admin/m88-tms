@@ -13,15 +13,11 @@ namespace SupervisorValidation.Controllers;
 public sealed class AuthController(
     ISupabaseAuthService auth,
     IEmailVerificationService emailVerification,
-    IOptions<PasswordRecoveryOptions> passwordRecoveryOptions,
-    IOptions<SupabaseOptions> supabaseOptions,
-    IWebHostEnvironment environment,
+    IOptions<OtpOptions> otpOptions,
     ILogger<AuthController> logger) : Controller
 {
-    private const string ProductionPasswordRecoveryBaseUrl = "https://madison88-tms.runasp.net";
-    private const string PasswordResetPath = "/Auth/ResetPassword";
-    private readonly PasswordRecoveryOptions _passwordRecovery = passwordRecoveryOptions.Value;
-    private readonly SupabaseOptions _supabase = supabaseOptions.Value;
+    private const string PasswordResetTicketCookie = "Madison88.PasswordResetTicket";
+    private readonly OtpOptions _otp = otpOptions.Value;
 
     [HttpGet]
     public IActionResult Landing() => View(new LoginViewModel());
@@ -116,66 +112,104 @@ public sealed class AuthController(
     [HttpPost]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-recovery-request")]
-    public async Task<IActionResult> ForgotPassword(ForgotPasswordViewModel model, CancellationToken cancellationToken)
-    {
-        if (!ModelState.IsValid) return View(model);
-
-        try
-        {
-            await SendPasswordResetEmailAsync(model.Email, cancellationToken);
-            TempData["PasswordResetNotice"] = "If an account exists for that email, a password reset link will be sent shortly.";
-            return RedirectToAction(nameof(ForgotPassword));
-        }
-        catch (SupabaseAuthException exception)
-        {
-            logger.LogWarning("Supabase password recovery request failed with HTTP status {StatusCode}.", exception.StatusCode);
-            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
-            return View(model);
-        }
-        catch (EmailDeliveryException exception)
-        {
-            logger.LogError(exception, "SMTP delivery of a password recovery email failed.");
-            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
-            return View(model);
-        }
-        catch (HttpRequestException exception)
-        {
-            logger.LogWarning(exception, "Password recovery request could not reach Supabase.");
-            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
-            return View(model);
-        }
-        catch (InvalidOperationException exception)
-        {
-            logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
-            ModelState.AddModelError(string.Empty, "Password recovery is temporarily unavailable. Please try again later.");
-            return View(model);
-        }
-    }
-
-    [HttpPost]
-    [ValidateAntiForgeryToken]
-    [EnableRateLimiting("password-recovery-request")]
-    public async Task<IActionResult> RequestPasswordReset([FromForm] ForgotPasswordViewModel model, CancellationToken cancellationToken)
+    public async Task<IActionResult> SendPasswordResetOtp([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(new { message = "Enter a valid email address." });
 
         try
         {
-            await SendPasswordResetEmailAsync(model.Email, cancellationToken);
-            return Ok(new { message = "If an account exists for that email, a password reset link will be sent shortly." });
+            if (await auth.AccountExistsAsync(model.Email, cancellationToken))
+                await emailVerification.SendPasswordResetCodeAsync(model.Email, cancellationToken);
+            logger.LogInformation("Password reset OTP request processed.");
+            return Ok(new
+            {
+                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
+                retryAfterSeconds = _otp.ResendCooldownSeconds
+            });
+        }
+        catch (OtpRateLimitException exception)
+        {
+            logger.LogInformation("Password reset OTP request was rate limited.");
+            return Ok(new
+            {
+                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
+                retryAfterSeconds = exception.RetryAfterSeconds
+            });
         }
         catch (SupabaseAuthException exception)
         {
-            logger.LogWarning("Supabase recovery-link generation failed with HTTP status {StatusCode}.", exception.StatusCode);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
-            {
-                message = "Password recovery is temporarily unavailable. Please try again later."
-            });
+            logger.LogWarning("Supabase password recovery lookup failed with HTTP status {StatusCode}.", exception.StatusCode);
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "Password recovery is temporarily unavailable. Please try again later." });
         }
         catch (EmailDeliveryException exception)
         {
-            logger.LogError(exception, "SMTP delivery of a password recovery email failed.");
+            logger.LogError(exception, "SMTP delivery of a password reset OTP failed.");
+            return Ok(new
+            {
+                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
+                retryAfterSeconds = _otp.ResendCooldownSeconds
+            });
+        }
+        catch (HttpRequestException exception)
+        {
+            logger.LogWarning(exception, "Password reset OTP request could not reach Supabase.");
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "Password recovery is temporarily unavailable. Please try again later." });
+        }
+        catch (InvalidOperationException exception)
+        {
+            logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
+            return Ok(new
+            {
+                message = "If an account exists for this email, a one-time code has been sent. Check your inbox.",
+                retryAfterSeconds = _otp.ResendCooldownSeconds
+            });
+        }
+    }
+
+    [HttpPost]
+    [ValidateAntiForgeryToken]
+    [EnableRateLimiting("password-reset")]
+    public async Task<IActionResult> VerifyPasswordResetOtp(
+        [FromForm] PasswordResetOtpVerificationViewModel model,
+        CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid)
+            return BadRequest(new { message = "Enter a valid email address and six-digit OTP code." });
+
+        string? resetTicket = null;
+        try
+        {
+            var verification = await emailVerification.VerifyPasswordResetCodeAsync(model.Email, model.Code, cancellationToken);
+            if (verification.Result != OtpVerificationResult.Verified || verification.ResetTicket is null)
+            {
+                logger.LogInformation("Password reset OTP verification failed with result {VerificationResult}.", verification.Result);
+                return BadRequest(new { message = "The OTP is invalid or expired. Check the code or request a new OTP." });
+            }
+
+            resetTicket = verification.ResetTicket;
+            var accessToken = await auth.GeneratePasswordRecoveryAccessTokenAsync(model.Email, cancellationToken);
+            if (!emailVerification.SetPasswordResetAccessToken(resetTicket, accessToken))
+                throw new InvalidOperationException("The verified password reset session expired before it could be completed.");
+
+            Response.Cookies.Append(PasswordResetTicketCookie, resetTicket, new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = Request.IsHttps,
+                SameSite = SameSiteMode.Strict,
+                IsEssential = true,
+                MaxAge = TimeSpan.FromMinutes(_otp.CodeLifetimeMinutes),
+                Path = "/"
+            });
+            logger.LogInformation("Password reset OTP was verified successfully.");
+            return Ok(new { redirectUrl = Url.Action(nameof(ResetPassword), "Auth") });
+        }
+        catch (SupabaseAuthException exception)
+        {
+            emailVerification.RemovePasswordResetTicket(resetTicket);
+            logger.LogWarning("Supabase could not start the verified password recovery session; HTTP status {StatusCode}.", exception.StatusCode);
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new
             {
                 message = "Password recovery is temporarily unavailable. Please try again later."
@@ -183,7 +217,8 @@ public sealed class AuthController(
         }
         catch (HttpRequestException exception)
         {
-            logger.LogWarning(exception, "Password recovery request could not reach Supabase.");
+            emailVerification.RemovePasswordResetTicket(resetTicket);
+            logger.LogWarning(exception, "Password recovery verification could not reach Supabase.");
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new
             {
                 message = "Password recovery is temporarily unavailable. Please try again later."
@@ -191,6 +226,7 @@ public sealed class AuthController(
         }
         catch (InvalidOperationException exception)
         {
+            emailVerification.RemovePasswordResetTicket(resetTicket);
             logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
             return StatusCode(StatusCodes.Status503ServiceUnavailable, new
             {
@@ -200,16 +236,14 @@ public sealed class AuthController(
     }
 
     [HttpGet]
-    public IActionResult ResetPassword([FromQuery(Name = "token_hash")] string? tokenHash, [FromQuery] string? type)
+    public IActionResult ResetPassword()
     {
         SetPasswordResetSecurityHeaders();
-        SetPasswordRecoveryClientSettings();
-        var linkIsValid = type == "recovery" && !string.IsNullOrWhiteSpace(tokenHash) && tokenHash.Length <= 2048;
-        ViewData["ResetLinkValid"] = linkIsValid;
-        ViewData["CanResolveRecoveryFromFragment"] = !linkIsValid;
-        if (!linkIsValid)
-            ViewData["ResetLinkMessage"] = "This password reset link is invalid, expired, or already used. Request a new link to continue.";
-        return View(new ResetPasswordViewModel { TokenHash = linkIsValid ? tokenHash! : string.Empty });
+        var ticketIsValid = emailVerification.HasValidPasswordResetTicket(Request.Cookies[PasswordResetTicketCookie]);
+        ViewData["ResetTicketValid"] = ticketIsValid;
+        if (!ticketIsValid)
+            ViewData["ResetMessage"] = "Your verification has expired or is invalid. Request a new OTP to continue.";
+        return View(new ResetPasswordViewModel());
     }
 
     [HttpPost]
@@ -218,63 +252,62 @@ public sealed class AuthController(
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
     {
         SetPasswordResetSecurityHeaders();
-        SetPasswordRecoveryClientSettings();
-        var hasTokenHash = !string.IsNullOrWhiteSpace(model.TokenHash) && model.TokenHash.Length <= 2048;
-        var hasAccessToken = !string.IsNullOrWhiteSpace(model.RecoveryAccessToken) && model.RecoveryAccessToken.Length <= 4096;
-        var linkIsValid = hasTokenHash ^ hasAccessToken;
-        ViewData["ResetLinkValid"] = linkIsValid;
-        if (!linkIsValid)
-            ViewData["ResetLinkMessage"] = "This password reset link is invalid, expired, or already used. Request a new link to continue.";
+        var resetTicket = Request.Cookies[PasswordResetTicketCookie];
+        var ticketIsValid = emailVerification.HasValidPasswordResetTicket(resetTicket);
+        ViewData["ResetTicketValid"] = ticketIsValid;
+        logger.LogInformation("Password reset submission received; recovery ticket valid: {TicketValid}.", ticketIsValid);
+        if (!ticketIsValid)
+            ViewData["ResetMessage"] = "Your verification has expired or is invalid. Request a new OTP to continue.";
 
         if (!ModelState.IsValid) return View(model);
+        if (!ticketIsValid) return View(model);
 
         try
         {
-            if (hasTokenHash)
-                await auth.ResetPasswordAsync(model.TokenHash, model.Password, cancellationToken);
-            else
-                await auth.ResetPasswordWithAccessTokenAsync(model.RecoveryAccessToken, model.Password, cancellationToken);
+            var recoveryAccessToken = emailVerification.ConsumePasswordResetAccessToken(resetTicket);
+            if (string.IsNullOrWhiteSpace(recoveryAccessToken))
+            {
+                Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
+                ViewData["ResetTicketValid"] = false;
+                ViewData["ResetMessage"] = "Your verification has expired or was already used. Request a new OTP to continue.";
+                return View(model);
+            }
+            await auth.ResetPasswordWithAccessTokenAsync(recoveryAccessToken, model.Password, cancellationToken);
+            Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
+            logger.LogInformation("Password reset completed successfully.");
             TempData["AuthSuccess"] = "Your password has been changed. You can now log in.";
             return RedirectToAction(nameof(Landing));
-        }
-        catch (SupabaseRecoveryTokenException exception)
-        {
-            logger.LogInformation("Supabase rejected a password reset token with HTTP status {StatusCode}.", exception.StatusCode);
-            ViewData["ResetLinkValid"] = false;
-            ViewData["CanResolveRecoveryFromFragment"] = false;
-            ViewData["ResetLinkMessage"] = "This password reset link is invalid, expired, or already used. Request a new link to continue.";
-            return View(model);
         }
         catch (SupabasePasswordVerificationException exception)
         {
             logger.LogWarning(exception, "Supabase accepted a password update, but sign-in with the new password could not be verified.");
-            ViewData["ResetLinkValid"] = false;
-            ViewData["CanResolveRecoveryFromFragment"] = false;
-            ViewData["ResetLinkMessage"] = "Supabase accepted the password update, but we could not verify the new password. Try signing in with it; if it still does not work, request a new reset link.";
+            Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
+            ViewData["ResetTicketValid"] = false;
+            ViewData["ResetMessage"] = "Supabase accepted the password update, but we could not verify it. Try signing in with your new password; if it does not work, request a new OTP.";
             return View(model);
         }
         catch (SupabaseAuthException exception)
         {
-            logger.LogWarning("Supabase password update failed with HTTP status {StatusCode}.", exception.StatusCode);
-            ViewData["ResetLinkValid"] = false;
-            ViewData["CanResolveRecoveryFromFragment"] = false;
-            ViewData["ResetLinkMessage"] = "The password could not be changed right now. Request a new reset link and try again.";
+            logger.LogInformation("Supabase rejected a password reset with HTTP status {StatusCode}.", exception.StatusCode);
+            Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
+            ViewData["ResetTicketValid"] = false;
+            ViewData["ResetMessage"] = "The password could not be changed. Request a new OTP and try again.";
             return View(model);
         }
         catch (HttpRequestException exception)
         {
             logger.LogWarning(exception, "Password reset request could not reach Supabase.");
-            ViewData["ResetLinkValid"] = false;
-            ViewData["CanResolveRecoveryFromFragment"] = false;
-            ViewData["ResetLinkMessage"] = "The password could not be changed right now. Request a new reset link and try again.";
+            Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
+            ViewData["ResetTicketValid"] = false;
+            ViewData["ResetMessage"] = "The password could not be changed. Request a new OTP and try again.";
             return View(model);
         }
         catch (InvalidOperationException exception)
         {
             logger.LogError("Password reset configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
-            ViewData["ResetLinkValid"] = false;
-            ViewData["CanResolveRecoveryFromFragment"] = false;
-            ViewData["ResetLinkMessage"] = "Password recovery is temporarily unavailable. Request a new reset link and try again later.";
+            Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
+            ViewData["ResetTicketValid"] = false;
+            ViewData["ResetMessage"] = "Password recovery is temporarily unavailable. Request a new OTP and try again.";
             return View(model);
         }
     }
@@ -420,69 +453,6 @@ public sealed class AuthController(
     {
         Response.Headers["Cache-Control"] = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
-    }
-
-    private async Task SendPasswordResetEmailAsync(string email, CancellationToken cancellationToken)
-    {
-        if (!await auth.AccountExistsAsync(email, cancellationToken))
-            return;
-
-        var redirectUrl = GetPasswordResetUrl();
-        var resetLink = await auth.GeneratePasswordRecoveryLinkAsync(email, redirectUrl, cancellationToken);
-        await emailVerification.SendPasswordResetLinkAsync(email, resetLink, cancellationToken);
-    }
-
-    private void SetPasswordRecoveryClientSettings()
-    {
-        ViewData["SupabaseUrl"] = _supabase.Url;
-        ViewData["SupabaseAnonKey"] = _supabase.AnonKey;
-        try
-        {
-            ViewData["PasswordRecoveryRedirectUrl"] = GetPasswordResetUrl();
-        }
-        catch (InvalidOperationException exception)
-        {
-            logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
-            ViewData["PasswordRecoveryRedirectUrl"] = string.Empty;
-        }
-    }
-
-    private string GetPasswordResetUrl()
-    {
-        var publicBaseUrl = _passwordRecovery.PublicBaseUrl;
-        if (!environment.IsDevelopment()
-            && Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var configuredUri)
-            && configuredUri.IsLoopback)
-        {
-            logger.LogWarning(
-                "PasswordRecovery:PublicBaseUrl points to localhost in production. Using the deployed Madison88 URL instead.");
-            publicBaseUrl = ProductionPasswordRecoveryBaseUrl;
-        }
-
-        if (!Uri.TryCreate(publicBaseUrl, UriKind.Absolute, out var baseUri)
-            || string.IsNullOrWhiteSpace(baseUri.Host)
-            || (baseUri.Scheme != Uri.UriSchemeHttps
-                && !(environment.IsDevelopment() && baseUri.Scheme == Uri.UriSchemeHttp))
-            || !string.IsNullOrEmpty(baseUri.UserInfo)
-            || !string.IsNullOrEmpty(baseUri.Query)
-            || !string.IsNullOrEmpty(baseUri.Fragment))
-        {
-            throw new InvalidOperationException(
-                "PasswordRecovery:PublicBaseUrl must be an absolute HTTPS URL without query or fragment; HTTP is allowed only in development.");
-        }
-
-        var resetPath = baseUri.AbsolutePath.TrimEnd('/');
-        while (resetPath.EndsWith(PasswordResetPath, StringComparison.OrdinalIgnoreCase)
-            && resetPath[..^PasswordResetPath.Length].EndsWith(PasswordResetPath, StringComparison.OrdinalIgnoreCase))
-        {
-            resetPath = resetPath[..^PasswordResetPath.Length];
-        }
-
-        if (!resetPath.EndsWith(PasswordResetPath, StringComparison.OrdinalIgnoreCase))
-            resetPath += PasswordResetPath;
-
-        var resetUri = new UriBuilder(baseUri) { Path = resetPath };
-        return resetUri.Uri.AbsoluteUri;
     }
 }
 

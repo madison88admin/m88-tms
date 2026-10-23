@@ -1,79 +1,170 @@
 (() => {
     const form = document.getElementById("forgot-password-form");
     const status = document.getElementById("password-recovery-status");
-    if (!form || !status) return;
+    const otpSection = document.getElementById("password-reset-otp-section");
+    const email = form?.querySelector('input[type="email"]');
+    const code = document.getElementById("reset-otp-code");
+    const sendButton = document.getElementById("send-password-reset-otp");
+    const resendButton = document.getElementById("resend-password-reset-otp");
+    const verifyButton = document.getElementById("verify-password-reset-otp");
+    if (!form || !status || !otpSection || !email || !code || !sendButton || !resendButton || !verifyButton) return;
 
-    const email = form.querySelector('input[type="email"]');
-    const button = form.querySelector('button[type="submit"]');
-    if (!email || !button) return;
+    let emailAtCodeRequest = "";
+    let cooldownTimer;
 
-    form.addEventListener("submit", async event => {
+    email.addEventListener("input", () => {
+        if (emailAtCodeRequest && email.value.trim().toLowerCase() !== emailAtCodeRequest) {
+            emailAtCodeRequest = "";
+            otpSection.hidden = true;
+            code.value = "";
+            verifyButton.disabled = true;
+            showStatus("Email changed. Request a new OTP for this address.", false);
+        }
+    });
+
+    code.addEventListener("input", () => {
+        code.value = code.value.replace(/\D/g, "").slice(0, 6);
+        verifyButton.disabled = code.value.length !== 6 || !emailAtCodeRequest;
+    });
+
+    sendButton.addEventListener("click", () => sendOtp(sendButton));
+    resendButton.addEventListener("click", () => sendOtp(resendButton));
+    verifyButton.addEventListener("click", verifyOtp);
+    form.addEventListener("submit", event => {
         event.preventDefault();
-        if (!form.reportValidity()) return;
+        void sendOtp(sendButton);
+    });
 
-        const requestUrl = form.dataset.requestUrl;
-        if (!requestUrl) {
-            showStatus("Password recovery is not configured correctly. Please contact support.", false);
+    async function sendOtp(button) {
+        if (button.disabled) return;
+        if (!email.reportValidity()) {
+            email.focus();
             return;
         }
 
+        window.buttonFeedback?.start(button);
         button.disabled = true;
-        window.setTimeout(() => window.buttonFeedback?.start(button), 0);
-        status.hidden = true;
-
+        hideStatus();
         try {
-            const body = new URLSearchParams();
-            for (const [name, value] of new FormData(form)) {
-                if (typeof value === "string") body.append(name, value);
-            }
-            body.set("Email", email.value.trim());
-
-            const response = await fetch(requestUrl, {
-                method: "POST",
-                headers: {
-                    Accept: "application/json",
-                    "Content-Type": "application/x-www-form-urlencoded"
-                },
-                body
-            });
-
-            if (response.ok) {
-                const result = await response.json();
-                showStatus(result.message || "If an account exists for that email, a password reset link will be sent shortly.", true);
+            const response = await post(form.dataset.sendUrl, { Email: email.value.trim() });
+            const result = await readResult(response);
+            if (!response.ok) {
+                if (response.status === 429) {
+                    showStatus("Too many requests. Please wait before requesting another OTP.", false);
+                    startCooldown(Number(result.retryAfterSeconds) || 60);
+                } else {
+                    showStatus(result.message || "The OTP could not be sent. Try again later.", false);
+                    button.disabled = false;
+                }
                 return;
             }
 
-            const error = await readError(response);
-            if (response.status === 429) {
-                const retryAfter = Number(response.headers.get("Retry-After"));
-                const waitText = Number.isFinite(retryAfter) && retryAfter > 0
-                    ? ` Please wait ${retryAfter} seconds before trying again.`
-                    : " Please wait before trying again.";
-                showStatus(`Password recovery is temporarily rate-limited.${waitText}`, false);
-            } else {
-                showStatus(error || "Password recovery is temporarily unavailable. Please try again later.", false);
-            }
+            emailAtCodeRequest = email.value.trim().toLowerCase();
+            otpSection.hidden = false;
+            code.value = "";
+            verifyButton.disabled = true;
+            code.focus();
+            showStatus(result.message || "If an account exists for this email, an OTP has been sent.", true);
+            startCooldown(Number(result.retryAfterSeconds) || 60);
         } catch {
             showStatus("Could not connect to the password recovery service. Check your connection and try again.", false);
+            button.disabled = false;
         } finally {
             window.buttonFeedback?.stop(button);
-            button.disabled = false;
         }
-    });
+    }
+
+    async function verifyOtp() {
+        if (verifyButton.disabled) return;
+        if (!email.reportValidity() || !code.reportValidity()) return;
+        if (email.value.trim().toLowerCase() !== emailAtCodeRequest) {
+            showStatus("Email changed. Request a new OTP for this address.", false);
+            return;
+        }
+
+        window.buttonFeedback?.start(verifyButton);
+        verifyButton.disabled = true;
+        hideStatus();
+        try {
+            const response = await post(form.dataset.verifyUrl, {
+                Email: email.value.trim(),
+                Code: code.value
+            });
+            const result = await readResult(response);
+            if (!response.ok) {
+                showStatus(result.message || "The OTP could not be verified. Check it and try again.", false);
+                verifyButton.disabled = code.value.length !== 6;
+                return;
+            }
+            if (!result.redirectUrl) {
+                showStatus("Verification succeeded but the reset page could not be opened. Please try again.", false);
+                verifyButton.disabled = false;
+                return;
+            }
+            window.location.assign(result.redirectUrl);
+        } catch {
+            showStatus("Could not connect to the verification service. Check your connection and try again.", false);
+            verifyButton.disabled = code.value.length !== 6;
+        } finally {
+            window.buttonFeedback?.stop(verifyButton);
+        }
+    }
+
+    async function post(url, values) {
+        if (!url) throw new Error("Password recovery is not configured correctly.");
+        const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
+        if (!token) throw new Error("The security token is missing. Refresh the page and try again.");
+        const body = new URLSearchParams({ ...values, __RequestVerificationToken: token });
+        return fetch(url, {
+            method: "POST",
+            headers: {
+                Accept: "application/json",
+                "Content-Type": "application/x-www-form-urlencoded",
+                RequestVerificationToken: token
+            },
+            body
+        });
+    }
+
+    async function readResult(response) {
+        try {
+            return await response.json();
+        } catch {
+            return {};
+        }
+    }
+
+    function startCooldown(seconds) {
+        window.clearInterval(cooldownTimer);
+        const buttons = [sendButton, resendButton];
+        buttons.forEach(button => { button.disabled = true; });
+        let remaining = seconds;
+        sendButton.textContent = `Send OTP in ${remaining}s`;
+        resendButton.textContent = `Resend OTP in ${remaining}s`;
+        cooldownTimer = window.setInterval(() => {
+            remaining--;
+            if (remaining <= 0) {
+                window.clearInterval(cooldownTimer);
+                sendButton.disabled = false;
+                resendButton.disabled = false;
+                sendButton.textContent = "Send OTP";
+                resendButton.textContent = "Resend OTP";
+                return;
+            }
+            sendButton.textContent = `Send OTP in ${remaining}s`;
+            resendButton.textContent = `Resend OTP in ${remaining}s`;
+        }, 1000);
+    }
+
+    function hideStatus() {
+        status.hidden = true;
+        status.textContent = "";
+    }
 
     function showStatus(message, success) {
         status.textContent = message;
         status.className = success ? "auth-notice auth-notice-success" : "auth-notice auth-notice-error";
         status.setAttribute("role", success ? "status" : "alert");
         status.hidden = false;
-    }
-
-    async function readError(response) {
-        try {
-            const body = await response.json();
-            return body.message || body.msg || body.error_description || body.error || "";
-        } catch {
-            return "";
-        }
     }
 })();

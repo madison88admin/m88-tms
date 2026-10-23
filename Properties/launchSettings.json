@@ -7,8 +7,7 @@
       "launchBrowser": true,
       "applicationUrl": "http://localhost:5167",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
-        "PasswordRecovery__PublicBaseUrl": "http://localhost:5167"
+        "ASPNETCORE_ENVIRONMENT": "Development"
       }
     },
     "https": {
@@ -17,8 +16,7 @@
       "launchBrowser": true,
       "applicationUrl": "https://localhost:7097;http://localhost:5167",
       "environmentVariables": {
-        "ASPNETCORE_ENVIRONMENT": "Development",
-        "PasswordRecovery__PublicBaseUrl": "https://localhost:7097"
+        "ASPNETCORE_ENVIRONMENT": "Development"
       }
     }
   }

@@ -25,7 +25,6 @@ builder.Services.Configure<SupabaseOptions>(
     builder.Configuration.GetSection("Supabase"));
 
 builder.Services.Configure<OtpOptions>(builder.Configuration.GetSection("Otp"));
-builder.Services.Configure<PasswordRecoveryOptions>(builder.Configuration.GetSection("PasswordRecovery"));
 builder.Services.AddMemoryCache();
 builder.Services.AddRateLimiter(options =>
 {
