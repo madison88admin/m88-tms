@@ -70,12 +70,15 @@
                 <h1>@Model.Title</h1>
                 <p>Saved @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
             </div>
-            <nav class="records-nav" aria-label="Record actions">
-                @if (!(Model.Type == "Employee" && isSupervisorAccount))
-                {
-                    <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
-                }
-            </nav>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+                <nav class="records-nav" aria-label="Record actions">
+                    @if (!(Model.Type == "Employee" && isSupervisorAccount))
+                    {
+                        <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
+                    }
+                </nav>
+            </div>
         </header>
 
         <section class="records-card">

@@ -5,6 +5,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
 using System.Security.Claims;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using System.Globalization;
 using Microsoft.AspNetCore.RateLimiting;
 using SupervisorValidation.Models;
@@ -28,7 +29,6 @@ public class HomeController : Controller
     [Authorize(Policy = "SupervisorOnly")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
-        ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         var model = new ValidationFormViewModel();
         if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
@@ -42,8 +42,8 @@ public class HomeController : Controller
                 ViewData["DraftError"] = "Your saved draft could not be loaded. You can continue editing and it will be saved again.";
             }
         }
-        if (string.IsNullOrWhiteSpace(model.Department))
-            model.Department = User.FindFirstValue("profile_department") ?? string.Empty;
+        model.Department = GetAssignedFormDepartment();
+        ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         return View(model);
     }
 
@@ -381,6 +381,7 @@ public class HomeController : Controller
                 ViewData["EmployeeDraft"] = record.FormData;
                 ViewData["EmployeeSubmissionId"] = record.Id;
                 ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
+                ViewData["EmployeeProfileDepartment"] = User.FindFirstValue("profile_department") ?? string.Empty;
                 return View("Employee");
             }
             if (IsSupervisorAccount())
@@ -389,6 +390,8 @@ public class HomeController : Controller
                 if (record is null) return NotFound();
                 var model = record.FormData.Deserialize<ValidationFormViewModel>() ?? new ValidationFormViewModel();
                 model.SubmissionId = record.Id;
+                model.Department = GetAssignedFormDepartment();
+                ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
                 return View("Index", model);
             }
             return Forbid();
@@ -431,9 +434,15 @@ public class HomeController : Controller
         if (formData.ValueKind != JsonValueKind.Object || !GetIdentity(out var userId, out var accessToken))
             return BadRequest();
 
+        var department = GetAssignedFormDepartment();
+        if (string.IsNullOrWhiteSpace(department))
+            return BadRequest(new { message = "Your account does not have a valid assigned department. Contact an administrator." });
+        if (!TrySetEmployeeDepartment(formData, department, out var assignedFormData))
+            return BadRequest(new { message = "The form data could not be read." });
+
         try
         {
-            await _submissions.SaveDraftDataAsync(userId, formData, accessToken, cancellationToken);
+            await _submissions.SaveDraftDataAsync(userId, assignedFormData, accessToken, cancellationToken);
             return NoContent();
         }
         catch (SupabaseRestException exception)
@@ -457,7 +466,13 @@ public class HomeController : Controller
         if (formData.ValueKind != JsonValueKind.Object || !GetIdentity(out var userId, out var accessToken))
             return BadRequest(new { message = "The form data could not be read." });
 
-        if (!TryGetEmployeeSummary(formData, out var employeeName, out var department, out var position, out var studyDate))
+        var department = GetAssignedFormDepartment();
+        if (string.IsNullOrWhiteSpace(department))
+            return BadRequest(new { message = "Your account does not have a valid assigned department. Contact an administrator." });
+        if (!TrySetEmployeeDepartment(formData, department, out var assignedFormData))
+            return BadRequest(new { message = "The form data could not be read." });
+
+        if (!TryGetEmployeeSummary(assignedFormData, out var employeeName, out _, out var position, out var studyDate))
             return BadRequest(new { message = "Please complete all required fields before saving." });
 
         try
@@ -470,7 +485,7 @@ public class HomeController : Controller
                 Department = department,
                 Position = position,
                 StudyDate = studyDate,
-                FormData = formData.Clone(),
+                FormData = assignedFormData,
                 UpdatedAt = DateTime.UtcNow
             };
 
@@ -517,6 +532,13 @@ public class HomeController : Controller
     public async Task<IActionResult> SaveDraft(ValidationFormViewModel model, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
+        var department = GetAssignedFormDepartment();
+        if (string.IsNullOrWhiteSpace(department))
+        {
+            _logger.LogWarning("A supervisor draft could not be saved because the account has no valid assigned department.");
+            return BadRequest("Your account does not have a valid assigned department. Contact an administrator.");
+        }
+        model.Department = department;
         try
         {
             await _submissions.SaveDraftAsync(userId, model, accessToken, cancellationToken);
@@ -544,8 +566,20 @@ public class HomeController : Controller
         var isEditSave = saveMode == "save" || saveMode == "submit" && model.SubmissionId.HasValue;
         if (isEditSave && !model.SubmissionId.HasValue) return BadRequest();
 
+        var department = GetAssignedFormDepartment();
+        if (string.IsNullOrWhiteSpace(department))
+        {
+            ModelState.AddModelError(nameof(model.Department), "Your account does not have a valid assigned department. Contact an administrator.");
+        }
+        else
+        {
+            model.Department = department;
+            ModelState.Remove(nameof(model.Department));
+        }
+
         if (!ModelState.IsValid)
         {
+            ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
             return View("Index", model);
         }
 
@@ -556,7 +590,7 @@ public class HomeController : Controller
             Id = isEditSave ? model.SubmissionId!.Value : Guid.NewGuid(),
             UserId = userId,
             SupervisorName = model.SupervisorName,
-            Department = model.Department,
+            Department = department,
             Position = model.Position,
             Headcount = model.Headcount,
             EmployeeCount = model.EmployeeCount,
@@ -640,6 +674,7 @@ public class HomeController : Controller
                 @page{size:legal landscape;margin:12mm}
                 body{font:15px/1.5 "Segoe UI",Arial,sans-serif;color:#203044;background:#f2f5f9;margin:0;padding:32px}
                 main{max-width:1100px;margin:auto;background:#fff;padding:32px;border-radius:14px}
+                .brand{display:block;width:min(210px,52vw);height:auto;margin:0 auto 18px}
                 h1,h2{color:#163d63}h1{margin:0 0 8px}h2{margin-top:28px;border-bottom:1px solid #dbe4ed;padding-bottom:8px}
                 .meta{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:12px}
                 .meta div,.answer{background:#f5f8fb;border:1px solid #e1e8f0;border-radius:8px;padding:12px}
@@ -649,6 +684,7 @@ public class HomeController : Controller
               </style>
             </head>
             <body><main>
+            <img class="brand" src="/images/m88_logo.png" alt="Madison88">
             <h1>Time and Motion Study: Manager/Supervisor Form</h1>
             <h2>A. Manager/Supervisor Information</h2>
             <div class="meta">
@@ -744,6 +780,31 @@ public class HomeController : Controller
 
     private bool IsSupervisorAccount() => User.FindFirstValue("account_type") is "Supervisor" or "Manager";
     private string ReportAccountRole() => User.FindFirstValue("account_type") is "Manager" ? "Manager" : "Supervisor";
+
+    private string GetAssignedFormDepartment()
+    {
+        var profileDepartment = User.FindFirstValue("profile_department");
+        if (profileDepartment is not null && ValidationFormViewModel.DepartmentRoles.ContainsKey(profileDepartment))
+            return profileDepartment;
+
+        var trustedDepartment = User.FindFirstValue("department");
+        return trustedDepartment is not null && ValidationFormViewModel.DepartmentRoles.ContainsKey(trustedDepartment)
+            ? trustedDepartment
+            : string.Empty;
+    }
+
+    private static bool TrySetEmployeeDepartment(JsonElement formData, string department, out JsonElement assignedFormData)
+    {
+        assignedFormData = default;
+        if (JsonNode.Parse(formData.GetRawText()) is not JsonObject root
+            || root["fields"] is not JsonObject fields)
+            return false;
+
+        fields["departmentTeam"] = department;
+        using var document = JsonDocument.Parse(root.ToJsonString());
+        assignedFormData = document.RootElement.Clone();
+        return true;
+    }
 
     private static EmployeeDepartmentFormRecordViewModel ToDepartmentFormRecord(
         EmployeeSubmission record,

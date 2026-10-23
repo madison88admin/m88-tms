@@ -236,10 +236,10 @@
         try {
             if (!saved) return null;
             for (const [id, value] of Object.entries(saved.fields || {})) {
+                if (id === "departmentTeam") continue;
                 const field = document.getElementById(id);
                 if (field) field.value = value;
             }
-            updatePositions(saved.fields?.positionRole || "");
             rows.replaceChildren();
             (saved.activities?.length ? saved.activities : [{}]).forEach(activity => addRow(activity));
             form.querySelectorAll('textarea[name="answers"]').forEach((field, index) => field.value = saved.answers?.[index] || "");
@@ -310,7 +310,7 @@
         const details = keys.map((key, index) => `<div><strong>${labels[index]}</strong><span>${escapeHtml(data.fields[key])}</span></div>`).join("");
         const activities = data.activities.map(activity => `<tr><td>${escapeHtml(activity.task === "Other task" ? activity.otherTask : activity.task)}</td><td>${escapeHtml(formatTime12Hour(activity.startTime))}–${escapeHtml(formatTime12Hour(activity.endTime))}</td><td>${escapeHtml(activity.frequency)}</td><td>${escapeHtml(activity.volume)}</td><td>${escapeHtml(hoursToMinutes(activity.durationHours))}</td><td>${escapeHtml(hoursToMinutes(activity.waitingHours))}</td><td>${escapeHtml(activity.delayCause)}${activity.otherDelayCause ? `: ${escapeHtml(activity.otherDelayCause)}` : ""}</td><td>${escapeHtml(hoursToMinutes(activity.activeHours))}</td><td>${escapeHtml(hoursToMinutes(activity.averageActiveHours))}</td><td>${escapeHtml(activity.systemUsed)}</td><td>${escapeHtml(activity.workMode)}</td></tr>`).join("");
         const questions = [...form.querySelectorAll('textarea[name="answers"]')].map((field, index) => `<section><h2>${index + 1}. ${escapeHtml(field.labels?.[0]?.textContent?.replace("*", "").trim())}</h2><p>${escapeHtml(field.value).replaceAll("\n", "<br>")}</p></section>`).join("");
-        return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Employee One Working Day Research Form</title><style>body{font:14px/1.5 "Segoe UI",Arial,sans-serif;color:#233347;margin:24px}main{max-width:1200px;margin:auto}h1,h2{color:#153b5b}h1{margin-bottom:4px}.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.meta div,section{padding:12px;border:1px solid #dce5ee;border-radius:7px}.meta strong,.meta span{display:block}.meta strong{color:#64748b;font-size:11px;text-transform:uppercase}table{width:100%;border-collapse:collapse;font-size:11px;margin:12px 0 22px}th,td{border:1px solid #dce5ee;padding:7px;text-align:left;vertical-align:top}th{background:#eaf1f7;color:#153b5b}section{margin:10px 0}section h2{font-size:14px;margin:0 0 6px}section p{margin:0;white-space:normal}@media print{body{margin:0}main{max-width:none}}</style></head><body><main><h1>Employee One Working Day Research Form</h1><p>Completed workday activity record</p><div class="meta">${details}</div><h2>Activity Log</h2><table><thead><tr><th>Core Task</th><th>Start–End</th><th>Frequency (Periodic Tasks)</th><th>Volume (No. of Transactions)</th><th>Duration (Minutes)</th><th>Waiting / Delay (Minutes)</th><th>Delay Cause</th><th>Active Time (Duration – Waiting)</th><th>Average Time / Transaction (Active Time ÷ Volume)</th><th>System / Tool Used</th><th>Work Mode</th></tr></thead><tbody>${activities}</tbody></table><h2>End-of-Day Questions</h2>${questions}<script>window.addEventListener('load',()=>window.print())</script></main></body></html>`;
+        return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Employee One Working Day Research Form</title><style>body{font:14px/1.5 "Segoe UI",Arial,sans-serif;color:#233347;margin:24px}main{max-width:1200px;margin:auto}.brand{display:block;width:min(210px,52vw);height:auto;margin:0 auto 18px}h1,h2{color:#153b5b}h1{margin-bottom:4px}.meta{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.meta div,section{padding:12px;border:1px solid #dce5ee;border-radius:7px}.meta strong,.meta span{display:block}.meta strong{color:#64748b;font-size:11px;text-transform:uppercase}table{width:100%;border-collapse:collapse;font-size:11px;margin:12px 0 22px}th,td{border:1px solid #dce5ee;padding:7px;text-align:left;vertical-align:top}th{background:#eaf1f7;color:#153b5b}section{margin:10px 0}section h2{font-size:14px;margin:0 0 6px}section p{margin:0;white-space:normal}@media print{body{margin:0}main{max-width:none}}</style></head><body><main><img class="brand" src="/images/m88_logo.png" alt="Madison88"><h1>Employee One Working Day Research Form</h1><p>Completed workday activity record</p><div class="meta">${details}</div><h2>Activity Log</h2><table><thead><tr><th>Core Task</th><th>Start–End</th><th>Frequency (Periodic Tasks)</th><th>Volume (No. of Transactions)</th><th>Duration (Minutes)</th><th>Waiting / Delay (Minutes)</th><th>Delay Cause</th><th>Active Time (Duration – Waiting)</th><th>Average Time / Transaction (Active Time ÷ Volume)</th><th>System / Tool Used</th><th>Work Mode</th></tr></thead><tbody>${activities}</tbody></table><h2>End-of-Day Questions</h2>${questions}<script>window.addEventListener('load',()=>window.print())</script></main></body></html>`;
     }
 
     function openPrintReport(printWindow) {
@@ -480,15 +480,13 @@
             console.warn("The signed-in employee's saved draft could not be read.", error);
         }
         const restored = restoreDraft(savedDraft);
+        department.value = form.dataset.defaultDepartment || "";
         if (!restored) {
-            updatePositions(form.dataset.defaultDepartment || "");
+            updatePositions();
             addRow();
             draftStatus.textContent = "Draft autosaves to your account as you work.";
         } else {
-            if (!department.value && form.dataset.defaultDepartment) {
-                department.value = form.dataset.defaultDepartment;
-                updatePositions();
-            }
+            updatePositions(savedDraft?.fields?.positionRole || "");
             draftStatus.textContent = "Your saved employee draft was restored.";
         }
         updateTotals();

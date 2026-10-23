@@ -19,9 +19,12 @@
                 <h1>Employee Forms</h1>
                 <p>Employee responses for @Model.Department.</p>
             </div>
-            <nav class="records-nav" aria-label="Form actions">
-                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">My Forms</a>
-            </nav>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+                <nav class="records-nav" aria-label="Form actions">
+                    <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">My Forms</a>
+                </nav>
+            </div>
         </header>
 
         @if (ViewData["EmployeeFormsError"] is string error)

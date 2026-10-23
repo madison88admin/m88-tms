@@ -63,8 +63,11 @@
                 <p class="hero-description">Validate employee activity logs for the roles under your supervision.</p>
             </div>
             <div class="hero-side">
-                <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
-                <a class="records-nav-link" asp-controller="Home" asp-action="EmployeeForms">Employee Forms</a>
+                <partial name="_M88Logo" />
+                <nav class="hero-nav-links" aria-label="Form navigation">
+                    <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
+                    <a class="records-nav-link" asp-controller="Home" asp-action="EmployeeForms">Employee Forms</a>
+                </nav>
             </div>
             <div class="notice" role="note">
                 <span class="notice-icon" aria-hidden="true">i</span>
@@ -76,6 +79,10 @@
             @if (ViewData["DraftError"] is string draftError)
             {
                 <p class="draft-status" role="status">@draftError</p>
+            }
+            @if (string.IsNullOrWhiteSpace(Model.Department))
+            {
+                <p class="draft-status" role="alert">Your account does not have a valid assigned department. Contact an administrator before completing this form.</p>
             }
             <form asp-controller="Home" asp-action="Save" method="post" id="validationForm" novalidate target="_blank"
                   data-excel-url="@Url.Action("ExportFormsExcel", "Home")"
@@ -101,8 +108,12 @@
                         </div>
                         <div class="field">
                             <label asp-for="Department">Department / team <span class="required">*</span></label>
-                            <select asp-for="Department" asp-items="departments" id="Department" required>
-                                <option value="" disabled selected hidden>Choose a department or team</option>
+                            <select asp-for="Department" asp-items="departments" id="Department" required disabled
+                                    aria-readonly="true">
+                                @if (string.IsNullOrWhiteSpace(Model.Department))
+                                {
+                                    <option value="" disabled selected hidden>Department not assigned to this account</option>
+                                }
                             </select>
                             <span asp-validation-for="Department" class="field-error"></span>
                         </div>

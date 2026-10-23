@@ -29,6 +29,18 @@ body {
 
 button, input, select, textarea { font: inherit; }
 
+.m88-page-brand {
+    display: flex;
+    justify-content: flex-end;
+    margin: 0 0 8px;
+}
+.m88-page-brand img {
+    display: block;
+    width: clamp(120px, 14vw, 165px);
+    max-width: 42vw;
+    height: auto;
+}
+
 .page-shell {
     width: min(1440px, calc(100% - 56px));
     margin: 36px auto 64px;
@@ -81,12 +93,18 @@ button, input, select, textarea { font: inherit; }
 
 .hero-side {
     display: flex;
-    align-items: center;
+    flex-direction: column;
+    justify-self: end;
+    grid-column: 3;
+    grid-row: 1;
+    align-items: flex-end;
     gap: 9px;
     color: #607488;
     font-size: 12px;
     white-space: nowrap;
 }
+.hero-side .m88-page-brand { align-self: stretch; }
+.hero-nav-links { display: flex; align-items: center; gap: 9px; }
 
 .hero-side-dot { width: 8px; height: 8px; border-radius: 50%; background: #29a17f; box-shadow: 0 0 0 4px #e4f5ef; }
 
@@ -119,6 +137,7 @@ h2 { font-size: 21px; }
 
 .field-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px 22px; }
 .field { min-width: 0; }
+#Department:disabled { background: #f4f7fa; color: var(--ink); cursor: not-allowed; opacity: 1; }
 .field label, .question-content label { display: block; margin-bottom: 7px; color: #40566d; font-size: 12px; font-weight: 700; }
 .required { color: var(--red); }
 
@@ -844,6 +863,9 @@ body.auth-landing {
 
 .records-page { width: min(1280px, calc(100% - 48px)); margin: 38px auto 64px; }
 .records-header { display: flex; align-items: center; justify-content: space-between; gap: 24px; margin-bottom: 20px; padding: 26px 30px; border: 1px solid var(--line); border-top: 4px solid var(--navy); border-radius: 14px; background: #fff; box-shadow: var(--shadow); }
+.records-header-actions { display: grid; justify-items: end; gap: 8px; }
+.records-header-actions .records-nav { flex-wrap: nowrap; }
+.records-header-actions .m88-page-brand { width: 100%; }
 .records-header h1 { margin: 0; color: var(--navy); font: 600 clamp(26px, 3vw, 36px)/1.2 Georgia, "Times New Roman", serif; }
 .records-header p:not(.eyebrow) { margin: 7px 0 0; color: var(--muted); }
 .records-header .eyebrow { margin: 0 0 6px; }
@@ -855,7 +877,12 @@ body.auth-landing {
 .records-export-message { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
 .records-table-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin: 0 0 14px; }
 .records-table-controls-wide { flex-direction: row; justify-content: flex-end; flex-wrap: wrap; }
-.records-search, .records-order { display: flex; align-items: center; gap: 8px; }
+.records-search, .records-order { display: flex; flex-wrap: nowrap; align-items: center; gap: 8px; }
+.records-order { max-width: 100%; overflow-x: auto; white-space: nowrap; }
+.records-order label { flex: 0 0 auto; white-space: nowrap; }
+.records-order select { width: auto; min-width: 0; }
+.records-order select:first-of-type { width: clamp(150px, 18vw, 220px); }
+.records-order select:last-of-type { width: 118px; }
 .records-table-controls label { color: #4f6478; font-size: 12px; font-weight: 700; }
 .records-search input, .records-order select { min-height: 38px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; background: #fff; color: var(--ink); }
 .records-search input { width: min(320px, 62vw); }
@@ -894,11 +921,19 @@ body.auth-landing {
 @media (max-width: 760px) {
     .records-page { width: min(100% - 28px, 1280px); margin-top: 18px; }
     .records-header { align-items: flex-start; flex-direction: column; padding: 22px; }
+    .records-header-actions { align-self: stretch; }
     .records-nav { flex-wrap: wrap; }
     .records-card { padding: 18px; }
     .records-export-actions { flex-wrap: wrap; }
     .records-table-controls-wide { align-items: flex-end; flex-direction: column; }
     .records-pdf-toolbar { justify-items: start; }
+}
+
+@media (max-width: 540px) {
+    .hero-side { grid-column: 1; grid-row: auto; justify-self: end; margin-top: 0; text-align: right; }
+    .hero-nav-links { flex-wrap: nowrap; }
+    .records-order select:first-of-type { width: min(42vw, 190px); }
+    .records-order select:last-of-type { width: 104px; }
 }
 
 @media print {

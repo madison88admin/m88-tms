@@ -47,27 +47,30 @@
                 <h1>Employee Forms</h1>
                 <p>Search and order responses, then use Print to save the forms as PDF.</p>
             </div>
-            <div class="records-pdf-toolbar">
-                <div class="records-search">
-                    <label for="pdfSearch">Search responses</label>
-                    <input id="pdfSearch" type="search" placeholder="Enter a keyword" />
-                    <button class="button button-secondary" id="pdfSearchButton" type="button">Search</button>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+                <div class="records-pdf-toolbar">
+                    <div class="records-search">
+                        <label for="pdfSearch">Search responses</label>
+                        <input id="pdfSearch" type="search" placeholder="Enter a keyword" />
+                        <button class="button button-secondary" id="pdfSearchButton" type="button">Search</button>
+                    </div>
+                    <div class="records-order">
+                        <label for="pdfOrderColumn">Order By:</label>
+                        <select id="pdfOrderColumn">
+                            <option value="date">YYYY/MM/DD - HH:MM:SS</option>
+                            <option value="name">Employee Name</option>
+                            <option value="department">Department/Team</option>
+                            <option value="position">Position/Role</option>
+                            <option value="study-date">Study Date</option>
+                        </select>
+                        <select id="pdfOrderDirection" aria-label="Sort direction">
+                            <option value="asc">Ascending</option>
+                            <option value="desc" selected>Descending</option>
+                        </select>
+                    </div>
+                    <button class="button button-primary" type="button" onclick="window.print()">Print / Save as PDF</button>
                 </div>
-                <div class="records-order">
-                    <label for="pdfOrderColumn">Order By:</label>
-                    <select id="pdfOrderColumn">
-                        <option value="date">YYYY/MM/DD - HH:MM:SS</option>
-                        <option value="name">Employee Name</option>
-                        <option value="department">Department/Team</option>
-                        <option value="position">Position/Role</option>
-                        <option value="study-date">Study Date</option>
-                    </select>
-                    <select id="pdfOrderDirection" aria-label="Sort direction">
-                        <option value="asc">Ascending</option>
-                        <option value="desc" selected>Descending</option>
-                    </select>
-                </div>
-                <button class="button button-primary" type="button" onclick="window.print()">Print / Save as PDF</button>
             </div>
         </header>
 

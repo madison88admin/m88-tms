@@ -30,6 +30,7 @@
                         working day.</p>
                     </div>
                     <div class="employee-header-actions">
+                        <partial name="_M88Logo" />
                         <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
                     </div>
                 </div>
@@ -52,6 +53,10 @@
                         {
                             <p class="draft-status" role="status">@draftError</p>
                         }
+                        @if (string.IsNullOrWhiteSpace(ViewData["EmployeeProfileDepartment"] as string))
+                        {
+                            <p class="draft-status" role="alert">Your account does not have a valid department. Contact an administrator before completing this form.</p>
+                        }
                         <form id="employeeResearchForm"
                               data-draft-url="@(ViewData["EmployeeSubmissionId"] is null ? Url.Action("SaveEmployeeDraft", "Home") : "")"
                               data-save-url="@Url.Action("SaveEmployeeSubmission", "Home")"
@@ -72,11 +77,15 @@
                                         <div class="field"><label for="employeeName">Employee Name <b>*</b></label><input id="employeeName"
                                                                                                                           name="employeeName" autocomplete="name" placeholder="Enter your full name" required /></div>
                                         <div class="field"><label for="departmentTeam">Department / Team <b>*</b></label><select
-                                            id="departmentTeam" name="departmentTeam" required>
-                                            <option value="" disabled selected hidden>Choose a department or team</option>@foreach (var department in
+                                            id="departmentTeam" name="departmentTeam" required disabled aria-readonly="true">
+                                            @if (string.IsNullOrWhiteSpace(ViewData["EmployeeProfileDepartment"] as string))
+                                            {
+                                                <option value="" disabled selected hidden>Department not assigned to this account</option>
+                                            }
+                                            @foreach (var department in
                                             ValidationFormViewModel.DepartmentRoles.Keys.OrderBy(value => value)) {
                                                 <option
-                                                value="@department">@department</option>
+                                                value="@department" selected="@(department == (ViewData["EmployeeProfileDepartment"] as string))">@department</option>
                                             }
                                         </select></div>
                                         <div class="field"><label for="positionRole">Position / Role <b>*</b></label><select

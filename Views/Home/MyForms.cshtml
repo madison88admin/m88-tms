@@ -24,17 +24,20 @@
                 <h1>My Forms</h1>
                 <p>View or remove forms saved to your account.</p>
             </div>
-            <nav class="records-nav" aria-label="Form actions">
-                @if (accountType == "Employee")
-                {
-                    <a class="button button-primary" asp-controller="Home" asp-action="Employee" asp-route-newForm="true">Add New Form</a>
-                }
-                else
-                {
-                    <a class="button button-primary" asp-controller="Home" asp-action="Index" asp-route-newForm="true">Add New Form</a>
-                    <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Employee Forms</a>
-                }
-            </nav>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+                <nav class="records-nav" aria-label="Form actions">
+                    @if (accountType == "Employee")
+                    {
+                        <a class="button button-primary" asp-controller="Home" asp-action="Employee" asp-route-newForm="true">Add New Form</a>
+                    }
+                    else
+                    {
+                        <a class="button button-primary" asp-controller="Home" asp-action="Index" asp-route-newForm="true">Add New Form</a>
+                        <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Employee Forms</a>
+                    }
+                </nav>
+            </div>
             </header>
 
             @if (ViewData["LoadError"] is string loadError)
