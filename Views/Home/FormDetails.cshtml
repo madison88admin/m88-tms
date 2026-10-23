@@ -5,6 +5,7 @@
     ViewData["Title"] = Model.Title;
     var employee = Model.EmployeeForm;
     var supervisor = Model.SupervisorForm;
+    var isSupervisorAccount = User.HasClaim("account_type", "Supervisor") || User.HasClaim("account_type", "Manager");
     var employeeQuestions = new[]
     {
         "Which activity took the most time today? State the activity and approximate time.",
@@ -70,9 +71,24 @@
                 <p>Saved @Model.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd h:mm tt")</p>
             </div>
             <nav class="records-nav" aria-label="Record actions">
-                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back to My Forms</a>
-                <a class="button button-primary" asp-controller="Home" asp-action="EditForm"
-                   asp-route-id="@Model.Id">Edit Form</a>
+                @if (Model.Type == "Employee" && isSupervisorAccount)
+                {
+                    <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Back to Employee Forms</a>
+                }
+                else if (Model.Type == "Employee")
+                {
+                    <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back to My Forms</a>
+                    <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
+                }
+                else
+                {
+                    <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back to My Forms</a>
+                    <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
+                }
+                @if (Model.Type == "Employee" && isSupervisorAccount)
+                {
+                    <button class="button button-secondary" type="button" onclick="window.print()">View / Save PDF</button>
+                }
             </nav>
         </header>
 
@@ -131,7 +147,7 @@
                 {
                     <div class="records-table-wrap">
                         <table class="records-table form-detail-table">
-                            <thead><tr><th>Core Task</th><th>Start–End</th><th>Frequency</th><th>Volume</th><th>Duration</th><th>Waiting / Delay</th><th>Delay Cause</th><th>Active Time</th><th>Average / Transaction</th><th>System / Tool</th><th>Work Mode</th></tr></thead>
+                            <thead><tr><th>Core Task</th><th>Start-End Time</th><th>Frequency</th><th>Volume</th><th>Duration</th><th>Waiting / Delay</th><th>Delay Cause</th><th>Active Time</th><th>Average / Transaction</th><th>System / Tool</th><th>Work Mode</th></tr></thead>
                             <tbody>
                                 @foreach (var activity in employeeActivities)
                                 {

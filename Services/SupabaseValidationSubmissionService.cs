@@ -54,6 +54,42 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
     public Task<IReadOnlyList<EmployeeSubmission>> ListEmployeeSubmissionsAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default) =>
         ListOwnedAsync<EmployeeSubmission>("employee_submissions", userId, accessToken, cancellationToken);
 
+    public async Task<IReadOnlyList<EmployeeSubmission>> ListEmployeeSubmissionsByDepartmentAsync(string department, CancellationToken cancellationToken = default)
+    {
+        EnsureDepartmentLookupConfigured(department);
+        var projectUrl = GetProjectUrl();
+        var records = new List<EmployeeSubmission>();
+        const int pageSize = 1000;
+        for (var offset = 0; ; offset += pageSize)
+        {
+            using var request = CreateServiceRoleRequest(
+                HttpMethod.Get,
+                new Uri(projectUrl, $"/rest/v1/employee_submissions?select=*&department={Uri.EscapeDataString($"eq.{department}")}&order=created_at.desc"),
+                offset,
+                offset + pageSize - 1);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<List<EmployeeSubmission>>(cancellationToken: cancellationToken) ?? [];
+            records.AddRange(page);
+            if (page.Count < pageSize) return records;
+            if (records.Count >= 20_000)
+                throw new InvalidOperationException("The department has too many employee forms to load at once.");
+        }
+    }
+
+    public async Task<EmployeeSubmission?> GetEmployeeSubmissionByDepartmentAsync(string department, Guid submissionId, CancellationToken cancellationToken = default)
+    {
+        EnsureDepartmentLookupConfigured(department);
+        var projectUrl = GetProjectUrl();
+        using var request = CreateServiceRoleRequest(
+            HttpMethod.Get,
+            new Uri(projectUrl, $"/rest/v1/employee_submissions?select=*&id=eq.{submissionId}&department={Uri.EscapeDataString($"eq.{department}")}&limit=1"));
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+        var records = await response.Content.ReadFromJsonAsync<List<EmployeeSubmission>>(cancellationToken: cancellationToken);
+        return records?.FirstOrDefault();
+    }
+
     public Task<EmployeeSubmission?> GetEmployeeSubmissionAsync(Guid userId, Guid submissionId, string accessToken, CancellationToken cancellationToken = default) =>
         GetOwnedAsync<EmployeeSubmission>("employee_submissions", userId, submissionId, accessToken, cancellationToken);
 
@@ -176,6 +212,24 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         request.Headers.Add("apikey", _settings.AnonKey);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", accessToken);
         return request;
+    }
+
+    private HttpRequestMessage CreateServiceRoleRequest(HttpMethod method, Uri uri, int? rangeStart = null, int? rangeEnd = null)
+    {
+        var request = new HttpRequestMessage(method, uri);
+        request.Headers.Add("apikey", _settings.ServiceRoleKey);
+        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
+        if (rangeStart.HasValue && rangeEnd.HasValue)
+            request.Headers.Add("Range", $"{rangeStart}-{rangeEnd}");
+        return request;
+    }
+
+    private void EnsureDepartmentLookupConfigured(string department)
+    {
+        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+            throw new InvalidOperationException("A valid department assignment is required for employee form access.");
+        if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey))
+            throw new InvalidOperationException("Department-scoped employee form access requires Supabase:ServiceRoleKey in server-side configuration.");
     }
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)

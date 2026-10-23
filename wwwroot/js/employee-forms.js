@@ -1,0 +1,204 @@
+(() => {
+    const dataElement = document.getElementById("employeeFormsData");
+    const table = document.getElementById("employeeFormsTable");
+    const search = document.getElementById("employeeFormsSearch");
+    const searchButton = document.getElementById("employeeFormsSearchButton");
+    const orderColumn = document.getElementById("employeeFormsOrderColumn");
+    const orderDirection = document.getElementById("employeeFormsOrderDirection");
+    const exportButton = document.getElementById("exportDepartmentCsv");
+    if (!dataElement || !table || !search || !orderColumn || !orderDirection) return;
+
+    const get = (object, key) => {
+        if (!object || typeof object !== "object") return undefined;
+        const actualKey = Object.keys(object).find(candidate => candidate.toLowerCase() === key.toLowerCase());
+        return actualKey === undefined ? undefined : object[actualKey];
+    };
+    const text = value => value == null ? "" : typeof value === "object" ? JSON.stringify(value) : String(value);
+    const hoursAsMinutes = value => {
+        const minutes = Number(value) * 60;
+        return Number.isFinite(minutes) ? Number(minutes.toFixed(2)).toString() : "";
+    };
+    const timeWithMeridiem = value => {
+        const match = /^(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)?$/i.exec(String(value || "").trim());
+        if (!match) return text(value);
+        let hour = Number(match[1]);
+        if (match[3]) hour = hour % 12 + (match[3].toUpperCase() === "PM" ? 12 : 0);
+        return `${hour % 12 || 12}:${match[2]} ${hour >= 12 ? "PM" : "AM"}`;
+    };
+    const dateOnly = value => {
+        const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(value || ""));
+        return match ? `${match[1]}/${match[2]}/${match[3]}` : text(value);
+    };
+    const dateTime = value => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return "";
+        const pad = number => String(number).padStart(2, "0");
+        return `${date.getFullYear()}/${pad(date.getMonth() + 1)}/${pad(date.getDate())} - ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+    };
+    const delayCause = value => ({
+        A: "Approval",
+        B: "Missing / awaiting information",
+        C: "System issue or response",
+        D: "External party (customer / vendor)",
+        E: "Other (specify)",
+        N: "None"
+    })[String(value || "").toUpperCase()] || text(value);
+    const questions = [
+        "Which activity took the most time today? State the activity and approximate time.",
+        "Is there any additional job or task that is not included above? If so, describe it.",
+        "What, if anything, caused a delay or waiting time today?",
+        "Which activity required rework or correction today? What caused the rework, if known?",
+        "Which activities are performed repeatedly or follow the same steps most days?",
+        "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
+        "What change could make the process clearer, faster, or less repetitive?"
+    ];
+    const activitiesColumns = [
+        ["Core Task", activity => get(activity, "task") === "Other task" ? get(activity, "otherTask") : get(activity, "task")],
+        ["Start-End Time", activity => `${timeWithMeridiem(get(activity, "startTime"))} - ${timeWithMeridiem(get(activity, "endTime"))}`],
+        ["Frequency (Periodic Tasks)", activity => get(activity, "frequency")],
+        ["Volume (No. of Transactions)", activity => get(activity, "volume")],
+        ["Duration (Minutes)", activity => hoursAsMinutes(get(activity, "durationHours"))],
+        ["Waiting/Delay (Minutes)", activity => hoursAsMinutes(get(activity, "waitingHours"))],
+        ["Delay Cause", activity => {
+            const cause = delayCause(get(activity, "delayCause"));
+            const other = get(activity, "otherDelayCause");
+            return other ? `${cause}: ${other}` : cause;
+        }],
+        ["Active Time (Duration-Waiting)", activity => hoursAsMinutes(get(activity, "activeHours"))],
+        ["Average Time/Transaction (Active Time ÷ Volume)", activity => hoursAsMinutes(get(activity, "averageActiveHours"))],
+        ["System/Tools Used", activity => get(activity, "systemUsed")],
+        ["Work Mode", activity => get(activity, "workMode")]
+    ];
+    const headers = [
+        "Date and Time the Form Was Saved/Completed",
+        "Email Account/Registered Account",
+        "A - Employee Name",
+        "A - Department/Team",
+        "A - Position/Role",
+        "A - Immediate Supervisor",
+        "A - Study Date",
+        "A - Total Working Hours"
+    ];
+
+    let records;
+    try {
+        records = JSON.parse(dataElement.textContent);
+    } catch (error) {
+        console.error("Could not read department employee forms.", error);
+        return;
+    }
+    if (!Array.isArray(records)) return;
+    const rows = records.map(record => {
+        let formData = {};
+        try {
+            formData = JSON.parse(get(record, "FormDataJson") || "{}");
+        } catch (error) {
+            console.error("Could not read an employee form response.", error);
+        }
+        return { record, formData, activities: get(formData, "activities") || [], answers: get(formData, "answers") || [] };
+    });
+    const activityCount = Math.max(1, ...rows.map(row => row.activities.length));
+    const allHeaders = [
+        ...headers,
+        ...Array.from({ length: activityCount }, (_, index) =>
+            activitiesColumns.map(([label]) => index === 0 ? `B - ${label}` : `B - ${label} (Activity ${index + 1})`)).flat(),
+        ...questions.map((question, index) => `C - ${index + 1}. ${question}`),
+        "Action"
+    ];
+    const columnIndexes = [
+        ["Date and Time the Form Was Saved/Completed", 0],
+        ...allHeaders.slice(1, -1).map((label, index) => [label, index + 1])
+    ];
+    const head = table.tHead;
+    const headerRow = head.insertRow();
+    for (const label of allHeaders) {
+        const cell = document.createElement("th");
+        cell.scope = "col";
+        cell.textContent = label;
+        headerRow.append(cell);
+    }
+    for (const [label, index] of columnIndexes) {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = label;
+        orderColumn.append(option);
+    }
+    orderColumn.value = "0";
+
+    const valueRows = rows.map(({ record, formData, activities, answers }) => {
+        const fields = get(formData, "fields") || {};
+        const data = [
+            dateTime(get(record, "CreatedAt")),
+            get(record, "Email"),
+            get(fields, "employeeName") || get(record, "EmployeeName"),
+            get(fields, "departmentTeam") || get(record, "Department"),
+            get(fields, "positionRole") || get(record, "Position"),
+            get(fields, "immediateSupervisor"),
+            dateOnly(get(fields, "studyDate") || get(record, "StudyDate")),
+            get(fields, "totalWorkingHours")
+        ].map(text);
+        for (let index = 0; index < activityCount; index++) {
+            const activity = activities[index];
+            for (const [, value] of activitiesColumns) data.push(activity ? text(value(activity)) : "");
+        }
+        for (let index = 0; index < questions.length; index++) data.push(text(answers[index]));
+        return { record, values: data, timestamp: new Date(get(record, "CreatedAt")).getTime() };
+    });
+    const body = table.tBodies[0];
+    const render = () => {
+        const query = search.value.trim().toLocaleLowerCase();
+        const columnIndex = Number(orderColumn.value) || 0;
+        const direction = orderDirection.value === "asc" ? 1 : -1;
+        const filtered = valueRows.filter(row => row.values.join(" ").toLocaleLowerCase().includes(query));
+        filtered.sort((left, right) => {
+            if (columnIndex === 0) return (left.timestamp - right.timestamp) * direction;
+            const leftText = left.values[columnIndex] || "";
+            const rightText = right.values[columnIndex] || "";
+            const leftNumber = Number(leftText);
+            const rightNumber = Number(rightText);
+            if (leftText && rightText && Number.isFinite(leftNumber) && Number.isFinite(rightNumber))
+                return (leftNumber - rightNumber) * direction;
+            return leftText.localeCompare(rightText, undefined, { sensitivity: "base", numeric: true }) * direction;
+        });
+        body.replaceChildren();
+        for (const row of filtered) {
+            const tr = body.insertRow();
+            tr.dataset.timestamp = String(row.timestamp);
+            for (const value of row.values) {
+                const cell = tr.insertCell();
+                cell.textContent = value;
+            }
+            const actionCell = tr.insertCell();
+            const link = document.createElement("a");
+            link.href = `/Home/FormDetails/${encodeURIComponent(get(row.record, "Id"))}`;
+            link.textContent = "View / Open Form";
+            actionCell.append(link);
+        }
+        return filtered;
+    };
+    search.addEventListener("input", render);
+    searchButton?.addEventListener("click", render);
+    orderColumn.addEventListener("change", render);
+    orderDirection.addEventListener("change", render);
+    render();
+
+    exportButton?.addEventListener("click", () => {
+        const exportedRows = render();
+        const csvCell = value => {
+            let result = String(value ?? "");
+            if (/^[\t\r ]*[=+\-@]/.test(result)) result = `'${result}`;
+            return `"${result.replaceAll('"', '""')}"`;
+        };
+        const csvRows = [allHeaders.slice(0, -1), ...exportedRows.map(row => row.values)];
+        const csv = "\uFEFF" + csvRows.map(row => row.map(csvCell).join(",")).join("\r\n");
+        const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+        const anchor = document.createElement("a");
+        const date = new Date();
+        anchor.href = URL.createObjectURL(blob);
+        anchor.download = `EmployeeForms_${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}.csv`;
+        document.body.append(anchor);
+        anchor.click();
+        anchor.remove();
+        setTimeout(() => URL.revokeObjectURL(anchor.href), 0);
+    });
+})();

@@ -64,6 +64,7 @@
             </div>
             <div class="hero-side">
                 <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
+                <a class="records-nav-link" asp-controller="Home" asp-action="EmployeeForms">Employee Forms</a>
             </div>
             <div class="notice" role="note">
                 <span class="notice-icon" aria-hidden="true">i</span>
@@ -77,6 +78,8 @@
                 <p class="draft-status" role="status">@draftError</p>
             }
             <form asp-controller="Home" asp-action="Save" method="post" id="validationForm" novalidate target="_blank"
+                  data-excel-url="@Url.Action("ExportFormsExcel", "Home")"
+                  data-account-email="@ViewData["AccountEmail"]"
                   data-draft-url="@(Model.SubmissionId.HasValue ? "" : Url.Action("SaveDraft", "Home"))">
                 @Html.AntiForgeryToken()
                 <input asp-for="SubmissionId" type="hidden" />
@@ -352,7 +355,8 @@
                     {
                         <button class="button button-secondary" type="submit" name="saveMode" value="save" formtarget="_self">Save</button>
                     }
-                    <button class="button button-primary" id="saveButton" type="submit" name="saveMode" value="saveAs">Save As...</button>
+                    <button class="button button-primary" type="submit" name="saveMode" value="submit" formtarget="_self">Submit</button>
+                    <button class="button button-secondary" id="saveButton" type="button">Save As Excel</button>
                     <button class="button button-logout" id="logoutButton" type="submit" form="logoutForm">Log
                         out</button>
                     </div>

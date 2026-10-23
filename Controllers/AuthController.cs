@@ -73,6 +73,8 @@ public sealed class AuthController(
                 new("supabase_access_token", session.AccessToken),
                 new("account_type", session.AccountType)
             };
+            if (!string.IsNullOrWhiteSpace(session.Department))
+                claims.Add(new Claim("department", session.Department));
             await HttpContext.SignInAsync("SupervisorCookie", new ClaimsPrincipal(new ClaimsIdentity(claims, "SupervisorCookie")));
             return session.AccountType == "Employee"
                 ? RedirectToAction("Employee", "Home")

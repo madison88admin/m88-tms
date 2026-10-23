@@ -30,6 +30,9 @@ create index if not exists ix_validation_submissions_user_created
 create index if not exists ix_employee_submissions_user_created
     on public.employee_submissions (user_id, created_at desc);
 
+create index if not exists ix_employee_submissions_department_created
+    on public.employee_submissions (department, created_at desc);
+
 alter table public.employee_submissions enable row level security;
 
 drop policy if exists "Users can read their own employee submissions" on public.employee_submissions;

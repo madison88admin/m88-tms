@@ -1,0 +1,74 @@
+@model SupervisorValidation.Models.EmployeeDepartmentFormsViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Employee Forms";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Employee Forms | Madison88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="records-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">SUPERVISOR / MANAGER WORKSPACE</p>
+                <h1>Employee Forms</h1>
+                <p>Employee responses for @Model.Department.</p>
+            </div>
+            <nav class="records-nav" aria-label="Form actions">
+                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">My Forms</a>
+            </nav>
+        </header>
+
+        @if (ViewData["EmployeeFormsError"] is string error)
+        {
+            <p class="records-alert records-alert-error" role="alert">@error</p>
+        }
+        <section class="records-card">
+            <h2>Department Employee Responses</h2>
+            @if (Model.Records.Count == 0 && ViewData["EmployeeFormsError"] is null)
+            {
+                <p class="records-empty">No employee forms have been submitted for this department.</p>
+            }
+            @if (Model.Records.Count > 0)
+            {
+                <div class="records-table-controls">
+                    <div class="records-search">
+                        <label for="employeeFormsSearch">Search all responses</label>
+                        <input id="employeeFormsSearch" type="search" placeholder="Enter a keyword" autocomplete="off" />
+                        <button class="button button-secondary" id="employeeFormsSearchButton" type="button">Search</button>
+                    </div>
+                    <div class="records-order">
+                        <label for="employeeFormsOrderColumn">Order By:</label>
+                        <select id="employeeFormsOrderColumn" aria-label="Order by column"></select>
+                        <select id="employeeFormsOrderDirection" aria-label="Sort direction">
+                            <option value="asc">Ascending</option>
+                            <option value="desc" selected>Descending</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="records-table-wrap records-spreadsheet-wrap">
+                    <table class="records-table records-spreadsheet" id="employeeFormsTable">
+                        <thead></thead>
+                        <tbody></tbody>
+                    </table>
+                </div>
+            }
+            <div class="records-export-actions">
+                @if (Model.Records.Count > 0)
+                {
+                    <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeFormsPdf">View As PDF</a>
+                    <button class="button button-secondary" id="exportDepartmentCsv" type="button">Save As CSV</button>
+                }
+                <a class="button button-secondary" asp-controller="Home" asp-action="Index">Back</a>
+            </div>
+        </section>
+    </main>
+    <script id="employeeFormsData" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Records))</script>
+    <script src="~/js/employee-forms.js" asp-append-version="true"></script>
+</body>
+</html>

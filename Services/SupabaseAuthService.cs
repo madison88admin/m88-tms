@@ -47,6 +47,51 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         }
     }
 
+    public async Task<IReadOnlyDictionary<Guid, string>> GetEmailsByUserIdsAsync(
+        IReadOnlyCollection<Guid> userIds,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+        var emails = new Dictionary<Guid, string>();
+        var remainingIds = userIds.ToHashSet();
+        if (remainingIds.Count == 0) return emails;
+
+        const int pageSize = 1000;
+        for (var page = 1; ; page++)
+        {
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                new Uri(new Uri(_settings.Url.TrimEnd('/') + "/"), $"auth/v1/admin/users?page={page}&per_page={pageSize}"));
+            AddHeaders(request, _settings.ServiceRoleKey);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            using var json = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(cancellationToken),
+                cancellationToken: cancellationToken);
+            var users = json.RootElement.ValueKind == JsonValueKind.Array
+                ? json.RootElement
+                : json.RootElement.TryGetProperty("users", out var userList) && userList.ValueKind == JsonValueKind.Array
+                    ? userList
+                    : throw new InvalidOperationException("Supabase returned an unexpected user-list response.");
+            foreach (var user in users.EnumerateArray())
+            {
+                if (!user.TryGetProperty("id", out var userIdValue)
+                    || !Guid.TryParse(userIdValue.GetString(), out var userId)
+                    || !remainingIds.Contains(userId)
+                    || !user.TryGetProperty("email", out var emailValue)
+                    || string.IsNullOrWhiteSpace(emailValue.GetString()))
+                    continue;
+                emails[userId] = emailValue.GetString()!;
+                remainingIds.Remove(userId);
+            }
+
+            if (remainingIds.Count == 0) return emails;
+            if (users.GetArrayLength() < pageSize)
+                throw new InvalidOperationException("Supabase could not resolve the registered email for every employee form owner.");
+        }
+    }
+
     public async Task CreateAccountAsync(string email, string password, string role, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
@@ -79,11 +124,19 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
             && accountTypeValue.GetString() is "Employee" or "Supervisor" or "Manager"
                 ? accountTypeValue.GetString()!
                 : "Supervisor";
+        var department = appMetadata.ValueKind == JsonValueKind.Object
+            && appMetadata.TryGetProperty("department", out var departmentValue)
+            && departmentValue.ValueKind == JsonValueKind.String
+            && departmentValue.GetString() is { } configuredDepartment
+            && ValidationFormViewModel.DepartmentRoles.ContainsKey(configuredDepartment)
+                ? configuredDepartment
+                : string.Empty;
         return new SupabaseUserSession(
             user.GetProperty("id").GetGuid(),
             user.GetProperty("email").GetString() ?? email,
             root.GetProperty("access_token").GetString() ?? throw new InvalidOperationException("Supabase did not return an access token."),
-            accountType);
+            accountType,
+            department);
     }
 
     public async Task<string> GeneratePasswordRecoveryLinkAsync(

@@ -29,6 +29,30 @@ public sealed class FormRecordDetailsViewModel
     public ValidationFormViewModel? SupervisorForm { get; init; }
 }
 
+public sealed class FormExcelExportRequest
+{
+    public List<List<string?>> Rows { get; init; } = [];
+}
+
+public sealed class EmployeeDepartmentFormsViewModel
+{
+    public string Department { get; init; } = string.Empty;
+    public IReadOnlyList<EmployeeDepartmentFormRecordViewModel> Records { get; init; } = [];
+}
+
+public sealed class EmployeeDepartmentFormRecordViewModel
+{
+    public Guid Id { get; init; }
+    public Guid UserId { get; init; }
+    public string Email { get; init; } = string.Empty;
+    public string EmployeeName { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Position { get; init; } = string.Empty;
+    public DateOnly? StudyDate { get; init; }
+    public DateTime CreatedAt { get; init; }
+    public string FormDataJson { get; init; } = "{}";
+}
+
 public sealed class EmployeeFormDataViewModel
 {
     [JsonPropertyName("fields")]

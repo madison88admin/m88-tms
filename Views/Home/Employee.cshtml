@@ -55,6 +55,8 @@
                         <form id="employeeResearchForm"
                               data-draft-url="@(ViewData["EmployeeSubmissionId"] is null ? Url.Action("SaveEmployeeDraft", "Home") : "")"
                               data-save-url="@Url.Action("SaveEmployeeSubmission", "Home")"
+                              data-excel-url="@Url.Action("ExportFormsExcel", "Home")"
+                              data-account-email="@ViewData["EmployeeAccountEmail"]"
                               data-list-url="@Url.Action("MyForms", "Home")"
                               data-submission-id="@ViewData["EmployeeSubmissionId"]" novalidate>
                             @Html.AntiForgeryToken()
@@ -180,7 +182,8 @@
                                                             {
                                                                 <button class="button button-secondary" type="submit" name="saveMode" value="save">Save</button>
                                                             }
-                                                            <button class="button button-primary" type="submit" name="saveMode" value="saveAs">Save As...</button>
+                                                            <button class="button button-primary" type="submit" name="saveMode" value="submit">Submit</button>
+                                                            <button class="button button-secondary" type="button" id="exportEmployeeExcel">Save As Excel</button>
                                                             <button class="button button-logout" type="submit" form="logoutForm">Log out</button>
                                                         </div>
                                                         <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>

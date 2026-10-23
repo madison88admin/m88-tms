@@ -30,6 +30,12 @@ Supabase__ServiceRoleKey
 
 Password login requires email/password sign-in to be enabled for the Supabase project. Account registration checks use the Supabase Auth admin user list, not the presence of a Microsoft 365 mailbox.
 
+### Manager/supervisor department access
+
+Employee Forms access is limited to the department assigned to the manager or supervisor's Supabase Auth `app_metadata.department`. Set this value through a trusted administrator process (Supabase Auth user management or the Auth Admin API) to an exact department name from `ValidationFormViewModel.DepartmentRoles`, for example `Information Technology`. Do not put the assignment in user-editable `user_metadata`; the application only trusts the server-controlled `app_metadata` value. After assigning or changing it, have the account sign out and back in so the application refreshes its department claim. Accounts without a valid assignment cannot read employee responses.
+
+The server uses `Supabase:ServiceRoleKey` to query employee submissions filtered by the assigned department. The key must remain in server-side secrets and must never be sent to a browser.
+
 ## Password recovery
 
 In Supabase, set **Authentication → URL Configuration → Site URL** to `https://madison88-tms.runasp.net` and add `https://madison88-tms.runasp.net/Auth/ResetPassword` to **Redirect URLs**. For local development, also add `http://localhost:5167/Auth/ResetPassword` and/or `https://localhost:7097/Auth/ResetPassword`. The app explicitly passes the configured absolute reset URL when generating the Supabase action link; Supabase rejects redirects that are not allowlisted, and falls back to Site URL for some errors.

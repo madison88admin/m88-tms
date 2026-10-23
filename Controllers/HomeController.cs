@@ -1,4 +1,5 @@
 using System.Net;
+using System.IO.Compression;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Authorization;
@@ -15,16 +16,19 @@ public class HomeController : Controller
 {
     private readonly ILogger<HomeController> _logger;
     private readonly IValidationSubmissionService _submissions;
+    private readonly ISupabaseAuthService _auth;
 
-    public HomeController(ILogger<HomeController> logger, IValidationSubmissionService submissions)
+    public HomeController(ILogger<HomeController> logger, IValidationSubmissionService submissions, ISupabaseAuthService auth)
     {
         _logger = logger;
         _submissions = submissions;
+        _auth = auth;
     }
 
     [Authorize(Policy = "SupervisorOnly")]
     public async Task<IActionResult> Index(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
+        ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         var model = new ValidationFormViewModel();
         if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
@@ -45,6 +49,7 @@ public class HomeController : Controller
     public async Task<IActionResult> Employee(CancellationToken cancellationToken, [FromQuery] bool newForm = false)
     {
         ViewData["EmployeeUserId"] = User.FindFirstValue(ClaimTypes.NameIdentifier) ?? string.Empty;
+        ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         var draft = JsonSerializer.SerializeToElement<object?>(null);
         if (!newForm && GetIdentity(out var userId, out var accessToken))
         {
@@ -67,6 +72,7 @@ public class HomeController : Controller
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
         ViewData["AccountType"] = User.FindFirstValue("account_type") ?? "Account";
+        ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         var records = new List<MyFormRecordViewModel>();
         try
         {
@@ -111,6 +117,187 @@ public class HomeController : Controller
         return View(records);
     }
 
+    [Authorize(Policy = "SupervisorOnly")]
+    public async Task<IActionResult> EmployeeForms(CancellationToken cancellationToken)
+    {
+        var department = User.FindFirstValue("department") ?? string.Empty;
+        var records = new List<EmployeeDepartmentFormRecordViewModel>();
+        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+        {
+            ViewData["EmployeeFormsError"] = "No valid department is assigned to this account. Ask an administrator to assign app_metadata.department in Supabase Auth, then sign out and back in.";
+            return View(new EmployeeDepartmentFormsViewModel { Department = department });
+        }
+
+        try
+        {
+            var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
+            var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
+            records.AddRange(submissions.Select(record => ToDepartmentFormRecord(record, emails)));
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        {
+            _logger.LogError(exception, "Could not load employee forms for the signed-in supervisor's assigned department.");
+            ViewData["EmployeeFormsError"] = "Employee forms for this department could not be loaded. Check the database and server configuration, then try again.";
+        }
+        return View(new EmployeeDepartmentFormsViewModel { Department = department, Records = records });
+    }
+
+    [Authorize(Policy = "SupervisorOnly")]
+    public async Task<IActionResult> EmployeeFormsPdf(CancellationToken cancellationToken)
+    {
+        var department = User.FindFirstValue("department") ?? string.Empty;
+        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+            return Forbid();
+        try
+        {
+            var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
+            var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
+            var records = submissions.Select(record => ToDepartmentFormRecord(record, emails)).ToArray();
+            return View(new EmployeeDepartmentFormsViewModel { Department = department, Records = records });
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        {
+            _logger.LogError(exception, "Could not load employee forms for the department PDF view.");
+            return Problem("Employee forms for this department could not be loaded. Try again.", statusCode: StatusCodes.Status503ServiceUnavailable);
+        }
+    }
+
+    [HttpPost]
+    [Authorize]
+    [ValidateAntiForgeryToken]
+    [RequestSizeLimit(10_000_000)]
+    public IActionResult ExportFormsExcel([FromBody] FormExcelExportRequest? request)
+    {
+        if (!IsEmployeeAccount() && !IsSupervisorAccount()) return Forbid();
+        if (request?.Rows is not { Count: >= 1 and <= 10_000 } rows
+            || rows.Any(row => row is null || row.Count is < 1 or > 250 || row.Any(cell => cell is { Length: > 32_767 }))
+            || rows.Sum(row => (long)row.Count) > 500_000
+            || rows.Sum(row => row.Sum(cell => (long)(cell?.Length ?? 0))) > 5_000_000)
+            return BadRequest(new { message = "The Excel export contains too much data to process." });
+
+        var bytes = CreateExcelWorkbook(rows);
+        var fileName = $"MyForms_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx";
+        return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
+    }
+
+    private static byte[] CreateExcelWorkbook(IReadOnlyList<List<string?>> rows)
+    {
+        var sheetData = new StringBuilder();
+        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
+        {
+            sheetData.Append("<row r=\"").Append(rowIndex + 1).Append('"');
+            if (rowIndex == 0) sheetData.Append(" ht=\"36\" customHeight=\"1\"");
+            sheetData.Append('>');
+            for (var columnIndex = 0; columnIndex < rows[rowIndex].Count; columnIndex++)
+            {
+                var cellReference = $"{ExcelColumnName(columnIndex + 1)}{rowIndex + 1}";
+                var styleIndex = rowIndex == 0 ? 2 : 1;
+                sheetData.Append("<c r=\"").Append(cellReference).Append("\" s=\"").Append(styleIndex)
+                    .Append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
+                    .Append(EscapeXml(rows[rowIndex][columnIndex] ?? string.Empty))
+                    .Append("</t></is></c>");
+            }
+            sheetData.Append("</row>");
+        }
+
+        var lastColumn = ExcelColumnName(rows.Max(row => row.Count));
+        var worksheet = $"""
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <dimension ref="A1:{lastColumn}{rows.Count}"/>
+              <sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
+              <sheetFormatPr defaultRowHeight="30"/>
+              <cols><col min="1" max="{rows.Max(row => row.Count)}" width="30" customWidth="1"/></cols>
+              <sheetData>{sheetData}</sheetData>
+              <autoFilter ref="A1:{lastColumn}{rows.Count}"/>
+            </worksheet>
+            """;
+        const string contentTypes = """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+              <Default Extension="xml" ContentType="application/xml"/>
+              <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
+              <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>
+              <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
+            </Types>
+            """;
+        const string packageRelationships = """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
+            </Relationships>
+            """;
+        const string workbook = """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
+              <sheets><sheet name="My Forms" sheetId="1" r:id="rId1"/></sheets>
+            </workbook>
+            """;
+        const string workbookRelationships = """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>
+              <Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+            </Relationships>
+            """;
+        const string styles = """
+            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+            <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
+              <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts>
+              <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF153B5B"/><bgColor indexed="64"/></patternFill></fill></fills>
+              <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
+              <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
+              <cellXfs count="3">
+                <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
+                <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
+                <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
+              </cellXfs>
+              <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
+            </styleSheet>
+            """;
+
+        using var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            AddExcelEntry(archive, "[Content_Types].xml", contentTypes);
+            AddExcelEntry(archive, "_rels/.rels", packageRelationships);
+            AddExcelEntry(archive, "xl/workbook.xml", workbook);
+            AddExcelEntry(archive, "xl/_rels/workbook.xml.rels", workbookRelationships);
+            AddExcelEntry(archive, "xl/styles.xml", styles);
+            AddExcelEntry(archive, "xl/worksheets/sheet1.xml", worksheet);
+        }
+        return stream.ToArray();
+    }
+
+    private static void AddExcelEntry(ZipArchive archive, string path, string content)
+    {
+        var entry = archive.CreateEntry(path, CompressionLevel.Fastest);
+        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
+        writer.Write(content);
+    }
+
+    private static string EscapeXml(string value)
+    {
+        var safeValue = new StringBuilder(value.Length);
+        foreach (var rune in value.EnumerateRunes())
+            if (rune.Value is 0x9 or 0xA or 0xD or >= 0x20 and <= 0xD7FF or >= 0xE000 and <= 0xFFFD or >= 0x10000 and <= 0x10FFFF)
+                safeValue.Append(rune);
+        return System.Security.SecurityElement.Escape(safeValue.ToString()) ?? string.Empty;
+    }
+
+    private static string ExcelColumnName(int columnNumber)
+    {
+        var name = new StringBuilder();
+        while (columnNumber > 0)
+        {
+            columnNumber--;
+            name.Insert(0, (char)('A' + columnNumber % 26));
+            columnNumber /= 26;
+        }
+        return name.ToString();
+    }
+
     [Authorize]
     public async Task<IActionResult> FormDetails(Guid id, CancellationToken cancellationToken)
     {
@@ -135,17 +322,39 @@ public class HomeController : Controller
             if (IsSupervisorAccount())
             {
                 var record = await _submissions.GetSupervisorSubmissionAsync(userId, id, accessToken, cancellationToken);
-                if (record is null) return NotFound();
-                return View("FormDetails", new FormRecordDetailsViewModel
+                if (record is not null)
                 {
-                    Id = record.Id, Type = "Supervisor", Title = "Manager/Supervisor Validation Record", OwnerName = record.SupervisorName,
-                    Department = record.Department, Position = record.Position, StudyDate = record.StudyDate,
-                    CreatedAt = record.CreatedAt,
-                    SupervisorForm = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
-                        ? new ValidationFormViewModel()
-                        : record.FormData.Deserialize<ValidationFormViewModel>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
-                            ?? new ValidationFormViewModel()
-                });
+                    return View("FormDetails", new FormRecordDetailsViewModel
+                    {
+                        Id = record.Id, Type = "Supervisor", Title = "Manager/Supervisor Validation Record", OwnerName = record.SupervisorName,
+                        Department = record.Department, Position = record.Position, StudyDate = record.StudyDate,
+                        CreatedAt = record.CreatedAt,
+                        SupervisorForm = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                            ? new ValidationFormViewModel()
+                            : record.FormData.Deserialize<ValidationFormViewModel>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                                ?? new ValidationFormViewModel()
+                    });
+                }
+
+                var department = User.FindFirstValue("department");
+                if (!string.IsNullOrWhiteSpace(department))
+                {
+                    var employeeRecord = await _submissions.GetEmployeeSubmissionByDepartmentAsync(department, id, cancellationToken);
+                    if (employeeRecord is not null)
+                    {
+                        return View("FormDetails", new FormRecordDetailsViewModel
+                        {
+                            Id = employeeRecord.Id, Type = "Employee", Title = "Employee Workday Record", OwnerName = employeeRecord.EmployeeName,
+                            Department = employeeRecord.Department, Position = employeeRecord.Position, StudyDate = employeeRecord.StudyDate,
+                            CreatedAt = employeeRecord.CreatedAt,
+                            EmployeeForm = employeeRecord.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                                ? new EmployeeFormDataViewModel()
+                                : employeeRecord.FormData.Deserialize<EmployeeFormDataViewModel>(new JsonSerializerOptions { PropertyNameCaseInsensitive = true })
+                                    ?? new EmployeeFormDataViewModel()
+                        });
+                    }
+                }
+                return NotFound();
             }
             return Forbid();
         }
@@ -168,6 +377,7 @@ public class HomeController : Controller
                 if (record is null) return NotFound();
                 ViewData["EmployeeDraft"] = record.FormData;
                 ViewData["EmployeeSubmissionId"] = record.Id;
+                ViewData["EmployeeAccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
                 return View("Employee");
             }
             if (IsSupervisorAccount())
@@ -270,6 +480,7 @@ public class HomeController : Controller
             else
             {
                 await _submissions.SaveEmployeeSubmissionAsync(submission, accessToken, cancellationToken);
+                TempData["FormNotice"] = "Your form was submitted and saved to your account.";
             }
 
             if (!id.HasValue)
@@ -326,8 +537,8 @@ public class HomeController : Controller
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Save(ValidationFormViewModel model, string saveMode = "saveAs", CancellationToken cancellationToken = default)
     {
-        if (saveMode is not ("save" or "saveAs")) return BadRequest();
-        var isEditSave = saveMode == "save";
+        if (saveMode is not ("save" or "saveAs" or "submit")) return BadRequest();
+        var isEditSave = saveMode == "save" || saveMode == "submit" && model.SubmissionId.HasValue;
         if (isEditSave && !model.SubmissionId.HasValue) return BadRequest();
 
         if (!ModelState.IsValid)
@@ -387,7 +598,15 @@ public class HomeController : Controller
 
         if (isEditSave)
         {
-            TempData["FormNotice"] = "Your manager/supervisor form was updated.";
+            TempData["FormNotice"] = saveMode == "submit"
+                ? "Your manager/supervisor form was submitted and saved to your account."
+                : "Your manager/supervisor form was updated.";
+            return RedirectToAction(nameof(MyForms));
+        }
+
+        if (saveMode == "submit")
+        {
+            TempData["FormNotice"] = "Your manager/supervisor form was submitted and saved to your account.";
             return RedirectToAction(nameof(MyForms));
         }
 
@@ -522,6 +741,24 @@ public class HomeController : Controller
 
     private bool IsSupervisorAccount() => User.FindFirstValue("account_type") is "Supervisor" or "Manager";
     private string ReportAccountRole() => User.FindFirstValue("account_type") is "Manager" ? "Manager" : "Supervisor";
+
+    private static EmployeeDepartmentFormRecordViewModel ToDepartmentFormRecord(
+        EmployeeSubmission record,
+        IReadOnlyDictionary<Guid, string> emails) =>
+        new()
+        {
+            Id = record.Id,
+            UserId = record.UserId,
+            Email = emails.GetValueOrDefault(record.UserId, string.Empty),
+            EmployeeName = record.EmployeeName,
+            Department = record.Department,
+            Position = record.Position,
+            StudyDate = record.StudyDate,
+            CreatedAt = record.CreatedAt,
+            FormDataJson = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
+                ? "{}"
+                : record.FormData.GetRawText()
+        };
 
     private static bool TryGetEmployeeSummary(JsonElement formData, out string employeeName, out string department, out string position, out DateOnly? studyDate)
     {

@@ -293,6 +293,72 @@
         draftStatus.textContent = saveAs ? "A new completed form was saved to your account." : "Completed form saved to your account.";
     }
 
+    async function exportCompletedForm() {
+        const data = collectData();
+        const questions = [...form.querySelectorAll('textarea[name="answers"]')].map(field => field.labels?.[0]?.textContent?.replace("*", "").trim() || "");
+        const activityHeaders = [
+            "B - Core Task", "B - Start-End Time", "B - Frequency (Periodic Tasks)", "B - Volume (No. of Transactions)",
+            "B - Duration (Minutes)", "B - Waiting/Delay (Minutes)", "B - Delay Cause",
+            "B - Active Time (Duration-Waiting)", "B - Average Time/Transaction (Active Time ÷ Volume)",
+            "B - System/Tools Used", "B - Work Mode"
+        ];
+        const activityValues = data.activities.map(activity => [
+            activity.task === "Other task" ? activity.otherTask : activity.task,
+            `${formatTime12Hour(activity.startTime)} - ${formatTime12Hour(activity.endTime)}`,
+            activity.frequency, activity.volume, hoursToMinutes(activity.durationHours), hoursToMinutes(activity.waitingHours),
+            `${delayCauseLabels[activity.delayCause] || activity.delayCause}${activity.otherDelayCause ? `: ${activity.otherDelayCause}` : ""}`,
+            hoursToMinutes(activity.activeHours), hoursToMinutes(activity.averageActiveHours), activity.systemUsed, activity.workMode
+        ]);
+        const headers = [
+            "Date and Time the Form Was Saved/Completed", "Email Account/Registered Account", "A - Employee Name",
+            "A - Department/Team", "A - Position/Role", "A - Immediate Supervisor", "A - Study Date", "A - Total Working Hours",
+            ...activityValues.flatMap((_, index) => activityHeaders.map(label => index === 0 ? label : `${label} (Activity ${index + 1})`)),
+            ...questions.map((question, index) => `C - ${index + 1}. ${question}`)
+        ];
+        const now = new Date();
+        const pad = number => String(number).padStart(2, "0");
+        const values = [
+            `${now.getFullYear()}/${pad(now.getMonth() + 1)}/${pad(now.getDate())} - ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`,
+            form.dataset.accountEmail,
+            data.fields.employeeName, data.fields.departmentTeam, data.fields.positionRole, data.fields.immediateSupervisor,
+            data.fields.studyDate.replaceAll("-", "/"), data.fields.totalWorkingHours,
+            ...activityValues.flat(),
+            ...data.answers
+        ];
+        const response = await fetch(form.dataset.excelUrl, {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "RequestVerificationToken": draftToken },
+            body: JSON.stringify({ rows: [headers, values.map(value => String(value ?? ""))] })
+        });
+        if (!response.ok) {
+            const result = await response.json().catch(() => ({}));
+            throw new Error(result.message || `Excel export failed (${response.status}).`);
+        }
+        const blob = await response.blob();
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `EmployeeForm_${fileToken(data.fields.departmentTeam)}_${savedDateToken()}.xlsx`;
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 0);
+    }
+    document.getElementById("exportEmployeeExcel")?.addEventListener("click", async event => {
+        if (!taskCatalogLoaded || !validateForm()) return;
+        clearTimeout(draftTimer);
+        const button = event.currentTarget;
+        button.disabled = true;
+        try {
+            await exportCompletedForm();
+            message.textContent = "Excel file downloaded.";
+        } catch (error) {
+            message.textContent = error.message || "The Excel file could not be created.";
+            console.error("Could not export the employee form to Excel.", error);
+        } finally {
+            button.disabled = false;
+        }
+    });
+
     function scheduleDraft() {
         if (!form.dataset.draftUrl) return;
         draftStatus.textContent = "Saving draft to your account…";
@@ -429,8 +495,8 @@
     });
     form.addEventListener("submit", async event => {
         event.preventDefault();
-        const saveAs = event.submitter?.value !== "save";
-        if (!saveAs && !form.dataset.submissionId) {
+        const submitMode = event.submitter?.value || "submit";
+        if (submitMode === "save" && !form.dataset.submissionId) {
             message.textContent = "This form is not linked to a saved record. Return to My Forms and open it again to edit.";
             return;
         }
@@ -440,31 +506,22 @@
         }
         if (!validateForm()) return;
         clearTimeout(draftTimer);
-        if (!saveAs) {
+        if (submitMode === "excel") {
             try {
-                await saveCompletedRecord(false);
-                window.location.assign(form.dataset.listUrl);
+                await exportCompletedForm();
+                message.textContent = "Excel file downloaded.";
             } catch (error) {
                 message.textContent = error.message;
             }
             return;
         }
-        const printWindow = window.open("", "_blank");
-        if (!printWindow) {
-            message.textContent = "Allow pop-ups for this site to open the print view.";
-            return;
-        }
-        printWindow.document.write("<!doctype html><title>Preparing print view</title><p>Preparing your form for printing...</p>");
         try {
-            await saveDraft();
-            await saveCompletedRecord(true);
+            const isEdit = submitMode === "save" || Boolean(form.dataset.submissionId);
+            await saveCompletedRecord(!isEdit);
+            window.location.assign(form.dataset.listUrl);
         } catch (error) {
-            printWindow.close();
             message.textContent = error.message;
-            return;
         }
-        openPrintReport(printWindow);
-        message.textContent = "Print view opened. Choose Save as PDF to save a PDF copy, or select a printer.";
     });
     const logoutForm = document.getElementById("logoutForm");
     logoutForm.addEventListener("submit", async event => {

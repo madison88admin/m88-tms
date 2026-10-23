@@ -1,0 +1,146 @@
+@model SupervisorValidation.Models.EmployeeDepartmentFormsViewModel
+@using System.Globalization
+@using System.Text.Json
+@{
+    Layout = null;
+    ViewData["Title"] = "Employee Forms PDF";
+    var questions = new[]
+    {
+        "Which activity took the most time today? State the activity and approximate time.",
+        "Is there any additional job or task that is not included above? If so, describe it.",
+        "What, if anything, caused a delay or waiting time today?",
+        "Which activity required rework or correction today? What caused the rework, if known?",
+        "Which activities are performed repeatedly or follow the same steps most days?",
+        "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
+        "What change could make the process clearer, faster, or less repetitive?"
+    };
+    string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    string Minutes(decimal value) => $"{value:0.##} min";
+    string TimeDisplay(string? value) =>
+        TimeOnly.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.None, out var time)
+            ? time.ToString("h:mm tt", CultureInfo.InvariantCulture)
+            : Display(value);
+    string DelayCauseDisplay(string value) => value switch
+    {
+        "A" => "Approval",
+        "B" => "Missing / awaiting information",
+        "C" => "System issue or response",
+        "D" => "External party (customer / vendor)",
+        "E" => "Other (specify)",
+        "N" => "None",
+        _ => Display(value)
+    };
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Employee Forms PDF | Madison88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="records-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">@Model.Department</p>
+                <h1>Employee Forms</h1>
+                <p>Search and order responses, then use Print to save the forms as PDF.</p>
+            </div>
+            <div class="records-pdf-toolbar">
+                <div class="records-search">
+                    <label for="pdfSearch">Search responses</label>
+                    <input id="pdfSearch" type="search" placeholder="Enter a keyword" />
+                    <button class="button button-secondary" id="pdfSearchButton" type="button">Search</button>
+                </div>
+                <div class="records-order">
+                    <label for="pdfOrderColumn">Order By:</label>
+                    <select id="pdfOrderColumn">
+                        <option value="date">YYYY/MM/DD - HH:MM:SS</option>
+                        <option value="name">Employee Name</option>
+                        <option value="department">Department/Team</option>
+                        <option value="position">Position/Role</option>
+                        <option value="study-date">Study Date</option>
+                    </select>
+                    <select id="pdfOrderDirection" aria-label="Sort direction">
+                        <option value="asc">Ascending</option>
+                        <option value="desc" selected>Descending</option>
+                    </select>
+                </div>
+                <button class="button button-primary" type="button" onclick="window.print()">Print / Save as PDF</button>
+            </div>
+        </header>
+
+        @if (Model.Records.Count == 0)
+        {
+            <p class="records-empty">No employee forms are available for this department.</p>
+        }
+        <div id="employeePdfForms">
+            @foreach (var record in Model.Records)
+            {
+                var form = JsonSerializer.Deserialize<SupervisorValidation.Models.EmployeeFormDataViewModel>(record.FormDataJson,
+                    new JsonSerializerOptions { PropertyNameCaseInsensitive = true }) ?? new();
+                var totalVolume = form.Activities.Sum(activity => activity.VolumeValue);
+                var totalDuration = form.Activities.Sum(activity => activity.DurationMinutes);
+                var totalWaiting = form.Activities.Sum(activity => activity.WaitingMinutes);
+                var totalActive = form.Activities.Sum(activity => activity.ActiveMinutes);
+                <article class="records-card employee-pdf-record"
+                         data-date="@record.CreatedAt.ToUniversalTime().ToString("O")"
+                         data-name="@record.EmployeeName"
+                         data-department="@record.Department"
+                         data-position="@record.Position"
+                         data-study-date="@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "")">
+                    <h2>A. Employee Details</h2>
+                    <dl class="record-metadata">
+                        <div><dt>Saved / Submitted</dt><dd>@record.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd - HH:mm:ss")</dd></div>
+                        <div><dt>Registered Account</dt><dd>@Display(record.Email)</dd></div>
+                        <div><dt>Employee Name</dt><dd>@Display(record.EmployeeName)</dd></div>
+                        <div><dt>Department / Team</dt><dd>@Display(record.Department)</dd></div>
+                        <div><dt>Position / Role</dt><dd>@Display(record.Position)</dd></div>
+                        <div><dt>Immediate Supervisor</dt><dd>@Display(form.Fields.ImmediateSupervisor)</dd></div>
+                        <div><dt>Study Date</dt><dd>@(record.StudyDate?.ToString("yyyy/MM/dd") ?? "—")</dd></div>
+                        <div><dt>Total Working Hours</dt><dd>@Display(form.Fields.TotalWorkingHours)</dd></div>
+                    </dl>
+                    <h2 class="employee-pdf-section-title">B. Activity Log</h2>
+                    <div class="records-table-wrap">
+                        <table class="records-table form-detail-table">
+                            <thead><tr><th>Core Task</th><th>Start-End Time</th><th>Frequency (Periodic Tasks)</th><th>Volume</th><th>Duration</th><th>Waiting/Delay</th><th>Delay Cause</th><th>Active Time</th><th>Average / Transaction</th><th>System / Tools Used</th><th>Work Mode</th></tr></thead>
+                            <tbody>
+                                @foreach (var activity in form.Activities)
+                                {
+                                    <tr>
+                                        <td>@Display(activity.Task == "Other task" ? activity.OtherTask : activity.Task)</td>
+                                        <td>@TimeDisplay(activity.StartTime) - @TimeDisplay(activity.EndTime)</td>
+                                        <td>@Display(activity.Frequency)</td>
+                                        <td>@Display(activity.Volume)</td>
+                                        <td>@Minutes(activity.DurationMinutes)</td>
+                                        <td>@Minutes(activity.WaitingMinutes)</td>
+                                        <td>@DelayCauseDisplay(activity.DelayCause)@(string.IsNullOrWhiteSpace(activity.OtherDelayCause) ? "" : $": {activity.OtherDelayCause}")</td>
+                                        <td>@Minutes(activity.ActiveMinutes)</td>
+                                        <td>@Minutes(activity.AverageActiveMinutes)</td>
+                                        <td>@Display(activity.SystemUsed)</td>
+                                        <td>@Display(activity.WorkMode)</td>
+                                    </tr>
+                                }
+                            </tbody>
+                            <tfoot><tr><th colspan="3">Totals</th><td>@totalVolume.ToString("0.##", CultureInfo.InvariantCulture)</td><td>@Minutes(totalDuration)</td><td>@Minutes(totalWaiting)</td><td>—</td><td>@Minutes(totalActive)</td><td>@Minutes(totalVolume == 0 ? 0 : totalActive / totalVolume)</td><td colspan="2">—</td></tr></tfoot>
+                        </table>
+                    </div>
+                    <h2 class="employee-pdf-section-title">C. End-of-Day Questions</h2>
+                    @for (var index = 0; index < questions.Length; index++)
+                    {
+                        <article class="record-answer">
+                            <h3>@(index + 1). @questions[index]</h3>
+                            <p>@Display(index < form.Answers.Count ? form.Answers[index] : null)</p>
+                        </article>
+                    }
+                </article>
+            }
+        </div>
+        <div class="records-export-actions employee-pdf-back">
+            <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Back</a>
+        </div>
+    </main>
+    <script src="~/js/employee-forms-pdf.js" asp-append-version="true"></script>
+</body>
+</html>

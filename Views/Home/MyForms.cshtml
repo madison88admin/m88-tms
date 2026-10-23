@@ -22,7 +22,7 @@
             <div>
                 <p class="eyebrow">@accountLabel Account</p>
                 <h1>My Forms</h1>
-                <p>View, edit, or remove forms saved to your account.</p>
+                <p>View or remove forms saved to your account.</p>
             </div>
             <nav class="records-nav" aria-label="Form actions">
                 @if (accountType == "Employee")
@@ -32,14 +32,7 @@
                 else
                 {
                     <a class="button button-primary" asp-controller="Home" asp-action="Index" asp-route-newForm="true">Add New Form</a>
-                }
-                @if (accountType == "Employee")
-                {
-                    <a class="button button-secondary" asp-controller="Home" asp-action="Employee">Back</a>
-                }
-                else
-                {
-                    <a class="button button-secondary" asp-controller="Home" asp-action="Index">Back</a>
+                    <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Employee Forms</a>
                 }
             </nav>
             </header>
@@ -65,8 +58,21 @@
                 }
                 else
                 {
+                    <div class="records-table-controls">
+                        <div class="records-search">
+                            <label for="formsSearch">Search</label>
+                            <input id="formsSearch" type="search" placeholder="Search saved forms" autocomplete="off" />
+                        </div>
+                        <div class="records-order">
+                            <label for="formsOrder">Order by</label>
+                            <select id="formsOrder">
+                                <option value="desc" selected>DESC</option>
+                                <option value="asc">ASC</option>
+                            </select>
+                        </div>
+                    </div>
                     <div class="records-table-wrap">
-                        <table class="records-table">
+                        <table class="records-table" id="formsTable">
                             <thead>
                                 <tr>
                                     <th>Form</th>
@@ -80,7 +86,7 @@
                             <tbody>
                                 @foreach (var record in Model)
                                 {
-                                    <tr data-saved-date="@record.CreatedAt.ToLocalTime().ToString("yyyyMMdd")">
+                                    <tr data-saved-date="@record.CreatedAt.ToUniversalTime().ToString("O")">
                                         <td>@record.Title</td>
                                         <td>@record.Department</td>
                                         <td>@record.Position</td>
@@ -89,7 +95,6 @@
                                         <td>
                                             <div class="record-row-actions">
                                                 <a asp-controller="Home" asp-action="FormDetails" asp-route-id="@record.Id">View</a>
-                                                <a asp-controller="Home" asp-action="EditForm" asp-route-id="@record.Id">Edit</a>
                                                 <form asp-controller="Home" asp-action="DeleteForm" asp-route-id="@record.Id"
                                                       method="post"
                                                       onsubmit="return confirm('Delete this saved form? This cannot be undone.');">
@@ -104,12 +109,25 @@
                         </table>
                     </div>
                 }
-                @if (Model.Count > 0)
-                {
-                    <div class="records-export-actions">
-                        <button class="button button-secondary" id="exportFormsCsv" type="button" data-record-type="@accountType" data-form-kind="@(accountType == "Employee" ? "Employee" : "ManagerSupervisor")">Save As CSV</button>
-                    </div>
-                }
+                <div class="records-export-actions">
+                    @if (Model.Count > 0)
+                    {
+                        <button class="button button-secondary" id="exportFormsExcel" type="button"
+                                data-export-url="@Url.Action("ExportFormsExcel", "Home")"
+                                data-record-type="@accountType"
+                                data-form-kind="@(accountType == "Employee" ? "Employee" : "ManagerSupervisor")"
+                                data-account-email="@ViewData["AccountEmail"]">Save As Excel (.xlsx)</button>
+                    }
+                    @if (accountType == "Employee")
+                    {
+                        <a class="button button-secondary" asp-controller="Home" asp-action="Employee">Back</a>
+                    }
+                    else
+                    {
+                        <a class="button button-secondary" asp-controller="Home" asp-action="Index">Back</a>
+                    }
+                </div>
+                <p id="exportMessage" class="records-export-message" role="status" aria-live="polite"></p>
             </section>
         </main>
         <script id="myFormsData" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model))</script>

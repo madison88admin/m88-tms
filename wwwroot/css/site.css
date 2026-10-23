@@ -852,7 +852,22 @@ body.auth-landing {
 .records-nav form { margin: 0; }
 .records-card { margin-bottom: 18px; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: var(--shadow); }
 .records-card h2 { margin: 0 0 16px; color: var(--navy); font: 600 21px/1.25 Georgia, "Times New Roman", serif; }
-.records-export-actions { display: flex; justify-content: flex-end; margin-top: 16px; }
+.records-export-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
+.records-export-message { flex-basis: 100%; margin: 0; color: var(--muted); font-size: 12px; text-align: right; }
+.records-table-controls { display: flex; flex-direction: column; align-items: flex-end; gap: 8px; margin: 0 0 14px; }
+.records-table-controls-wide { flex-direction: row; justify-content: flex-end; flex-wrap: wrap; }
+.records-search, .records-order { display: flex; align-items: center; gap: 8px; }
+.records-table-controls label { color: #4f6478; font-size: 12px; font-weight: 700; }
+.records-search input, .records-order select { min-height: 38px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; background: #fff; color: var(--ink); }
+.records-search input { width: min(320px, 62vw); }
+.records-table tbody tr[hidden] { display: none; }
+.records-spreadsheet-wrap { max-height: 72vh; }
+.records-spreadsheet { min-width: 1800px; }
+.records-spreadsheet th { position: sticky; top: 0; z-index: 1; }
+.records-spreadsheet td { max-width: 300px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.records-pdf-toolbar { display: grid; justify-items: end; gap: 10px; }
+.employee-pdf-section-title { margin-top: 22px !important; }
+.employee-pdf-record[hidden] { display: none; }
 .records-alert { margin: 0 0 16px; padding: 12px 15px; border: 1px solid var(--line); border-radius: 8px; }
 .records-alert-error { border-color: #e6c5c1; background: #fff5f4; color: #8c342e; }
 .records-alert-success { border-color: #b8dacf; background: #f0f8f5; color: #245c4d; }
@@ -882,6 +897,19 @@ body.auth-landing {
     .records-header { align-items: flex-start; flex-direction: column; padding: 22px; }
     .records-nav { flex-wrap: wrap; }
     .records-card { padding: 18px; }
+    .records-export-actions { flex-wrap: wrap; }
+    .records-table-controls-wide { align-items: flex-end; flex-direction: column; }
+    .records-pdf-toolbar { justify-items: start; }
+}
+
+@media print {
+    .records-pdf-toolbar, .employee-pdf-back, .records-pdf-back, .records-nav { display: none !important; }
+    .employee-pdf-record[hidden] { display: none !important; }
+    .employee-pdf-record { break-after: page; box-shadow: none; }
+    .form-detail-table { min-width: 0; font-size: 8px; }
+    .form-detail-table th, .form-detail-table td { padding: 4px; }
+    .records-page { width: 100%; margin: 0; }
+    .records-header, .records-card { box-shadow: none; }
 }
 
 .auth-landing.auth-recovery .auth-layout { display: block; min-height: 100vh; }
