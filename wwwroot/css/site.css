@@ -888,9 +888,16 @@ body.auth-landing {
 .records-search input { width: min(320px, 62vw); }
 .records-table tbody tr[hidden] { display: none; }
 .records-spreadsheet-wrap { max-height: 72vh; }
-.records-spreadsheet { min-width: 1800px; }
+.records-spreadsheet { width: 100%; min-width: 1800px; table-layout: auto; }
 .records-spreadsheet th { position: sticky; top: 0; z-index: 1; }
-.records-spreadsheet td { max-width: 300px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.records-spreadsheet th, .records-spreadsheet td { min-width: 150px; padding: 10px 12px; vertical-align: top; overflow-wrap: anywhere; word-break: normal; }
+.records-spreadsheet th { line-height: 1.35; }
+.records-spreadsheet td { white-space: pre-wrap; line-height: 1.4; }
+.records-spreadsheet th:first-child, .records-spreadsheet td:first-child { min-width: 190px; }
+.records-spreadsheet th:nth-child(3), .records-spreadsheet td:nth-child(3) { min-width: 220px; }
+.records-spreadsheet th:nth-child(11), .records-spreadsheet td:nth-child(11) { min-width: 240px; }
+.records-spreadsheet th:nth-child(n+22):not(:last-child), .records-spreadsheet td:nth-child(n+22):not(:last-child) { min-width: 260px; }
+.records-spreadsheet th:last-child, .records-spreadsheet td:last-child { min-width: 150px; }
 .records-pdf-toolbar { display: grid; justify-items: end; gap: 10px; }
 .employee-pdf-section-title { margin-top: 22px !important; }
 .employee-pdf-record[hidden] { display: none; }
