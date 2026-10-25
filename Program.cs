@@ -114,8 +114,8 @@ builder.Services.AddHttpClient<IValidationSubmissionService, SupabaseValidationS
 builder.Services.AddAuthentication("SupervisorCookie")
     .AddCookie("SupervisorCookie", options =>
     {
-        options.LoginPath = "/Auth/Landing";
-        options.AccessDeniedPath = "/Auth/Landing";
+        options.LoginPath = "/madison88-tms-login";
+        options.AccessDeniedPath = "/madison88-tms-login";
         options.Cookie.Name = "SupervisorValidation.Auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;

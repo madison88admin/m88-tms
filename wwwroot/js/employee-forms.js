@@ -46,15 +46,14 @@
         E: "Other (specify)",
         N: "None"
     })[String(value || "").toUpperCase()] || text(value);
-    const questions = [
-        "Which activity took the most time today? State the activity and approximate time.",
-        "Is there any additional job or task that is not included above? If so, describe it.",
-        "What, if anything, caused a delay or waiting time today?",
-        "Which activity required rework or correction today? What caused the rework, if known?",
-        "Which activities are performed repeatedly or follow the same steps most days?",
-        "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
-        "What change could make the process clearer, faster, or less repetitive?"
-    ];
+    const questionElement = document.getElementById("employeeQuestionLabels");
+    let questions = [];
+    try {
+        questions = questionElement ? JSON.parse(questionElement.textContent) : [];
+    } catch (error) {
+        console.error("Could not read employee response question labels.", error);
+        return;
+    }
     const activitiesColumns = [
         ["Core Task", activity => get(activity, "task") === "Other task" ? get(activity, "otherTask") : get(activity, "task")],
         ["Start-End Time", activity => `${timeWithMeridiem(get(activity, "startTime"))} - ${timeWithMeridiem(get(activity, "endTime"))}`],
@@ -102,12 +101,12 @@
         }
         return { record, formData, activities: get(formData, "activities") || [], answers: get(formData, "answers") || [] };
     });
-    const activityCount = Math.max(1, ...rows.map(row => row.activities.length));
+    const answerCount = Math.max(questions.length, ...rows.map(row => row.answers.length));
     const allHeaders = [
         ...headers,
-        ...Array.from({ length: activityCount }, (_, index) =>
-            activitiesColumns.map(([label]) => index === 0 ? `B - ${label}` : `B - ${label} (Activity ${index + 1})`)).flat(),
-        ...questions.map((question, index) => `C - ${index + 1}. ${question}`),
+        ...activitiesColumns.map(([label]) => `B - ${label}`),
+        ...Array.from({ length: answerCount }, (_, index) =>
+            `C - ${index + 1}. ${questions[index] || `Answer ${index + 1}`}`),
         "Action"
     ];
     const columnIndexes = [
@@ -130,9 +129,9 @@
     }
     orderColumn.value = "0";
 
-    const valueRows = rows.map(({ record, formData, activities, answers }) => {
+    const valueRows = rows.flatMap(({ record, formData, activities, answers }) => {
         const fields = get(formData, "fields") || {};
-        const data = [
+        const submissionData = [
             dateTime(get(record, "CreatedAt")),
             "Employee Workday Record",
             get(record, "Email"),
@@ -144,12 +143,17 @@
             dateOnly(get(fields, "studyDate") || get(record, "StudyDate")),
             get(fields, "totalWorkingHours")
         ].map(text);
-        for (let index = 0; index < activityCount; index++) {
-            const activity = activities[index];
-            for (const [, value] of activitiesColumns) data.push(activity ? text(value(activity)) : "");
-        }
-        for (let index = 0; index < questions.length; index++) data.push(text(answers[index]));
-        return { record, values: data, timestamp: new Date(get(record, "CreatedAt")).getTime() };
+        const submissionActivities = activities.length ? activities : [null];
+        return submissionActivities.map((activity, taskIndex) => {
+            const taskValues = activitiesColumns.map(([, value]) => activity ? text(value(activity)) : "");
+            const answerValues = Array.from({ length: answerCount }, (_, index) => text(answers[index]));
+            return {
+                record,
+                values: [...submissionData, ...taskValues, ...answerValues],
+                timestamp: new Date(get(record, "CreatedAt")).getTime(),
+                taskIndex
+            };
+        });
     });
     const body = table.tBodies[0];
     let activeUserId = "";
@@ -161,7 +165,7 @@
             (!activeUserId || String(get(row.record, "UserId")) === activeUserId)
             && row.values.join(" ").toLocaleLowerCase().includes(query));
         filtered.sort((left, right) => {
-            if (columnIndex === 0) return (left.timestamp - right.timestamp) * direction;
+            if (columnIndex === 0) return (left.timestamp - right.timestamp) * direction || left.taskIndex - right.taskIndex;
             const leftText = left.values[columnIndex] || "";
             const rightText = right.values[columnIndex] || "";
             const leftNumber = Number(leftText);
@@ -180,7 +184,7 @@
             }
             const actionCell = tr.insertCell();
             const link = document.createElement("a");
-            link.href = `/Home/FormDetails/${encodeURIComponent(get(row.record, "Id"))}`;
+            link.href = `/madison88-tms-formdetails/${encodeURIComponent(get(row.record, "Id"))}`;
             link.textContent = "View / Open Form";
             actionCell.append(link);
         }

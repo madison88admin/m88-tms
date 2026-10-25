@@ -63,6 +63,17 @@ public sealed class EmployeeDepartmentFormRecordViewModel
 
 public sealed class EmployeeFormDataViewModel
 {
+    public static readonly string[] Questions =
+    [
+        "Which activity took the most time today? State the activity and approximate time.",
+        "Is there any additional job or task that is not included above? If so, describe it.",
+        "What, if anything, caused a delay or waiting time today?",
+        "Which activity required rework or correction today? What caused the rework, if known?",
+        "Which activities are performed repeatedly or follow the same steps most days?",
+        "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
+        "What change could make the process clearer, faster, or less repetitive?"
+    ];
+
     [JsonPropertyName("fields")]
     public EmployeeFormFieldsViewModel Fields { get; init; } = new();
 

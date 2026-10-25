@@ -6,6 +6,7 @@
     var employeeDraft = ViewData["EmployeeDraft"] is JsonElement savedDraft
         ? savedDraft
         : JsonSerializer.SerializeToElement<object?>(null);
+    var questions = EmployeeFormDataViewModel.Questions;
 }
 <!doctype html>
 <html lang="en">
@@ -26,12 +27,11 @@
                 <div>
                     <p class="eyebrow">EMPLOYEE WORKDAY RECORD</p>
                     <h1>Employee One Working Day Research Form</h1>
-                    <p class="lead">Record the work activities, time, volume, waiting, and tools used during one typical
-                        working day.</p>
+                    <p class="lead">Complete the form below with the activities, time, volume, waiting, and tools used during a typical working day.</p>
                     </div>
                     <div class="employee-header-actions">
                         <partial name="_M88Logo" />
-                        <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
+                        <a class="records-nav-link" asp-route="MyFormsPage">My Forms</a>
                     </div>
                 </div>
                 <section class="notice-card">
@@ -58,12 +58,12 @@
                             <p class="draft-status" role="alert">Your account does not have a valid department. Contact an administrator before completing this form.</p>
                         }
                         <form id="employeeResearchForm"
-                              data-draft-url="@(ViewData["EmployeeSubmissionId"] is null ? Url.Action("SaveEmployeeDraft", "Home") : "")"
-                              data-save-url="@Url.Action("SaveEmployeeSubmission", "Home")"
-                              data-excel-url="@Url.Action("ExportFormsExcel", "Home")"
+                              data-draft-url="@(ViewData["EmployeeSubmissionId"] is null ? Url.RouteUrl("EmployeeDraftSave") : "")"
+                              data-save-url="@Url.RouteUrl("EmployeeSubmissionSave")"
+                              data-excel-url="@Url.RouteUrl("FormsExcelExport")"
                               data-account-email="@ViewData["EmployeeAccountEmail"]"
                               data-default-department="@ViewData["EmployeeProfileDepartment"]"
-                              data-list-url="@Url.Action("MyForms", "Home")"
+                              data-list-url="@Url.RouteUrl("MyFormsPage")"
                               data-submission-id="@ViewData["EmployeeSubmissionId"]" novalidate>
                             @Html.AntiForgeryToken()
                             <section class="form-card" aria-labelledby="employee-info-heading">
@@ -162,18 +162,6 @@
                                                 <p class="section-description">Answer based on what occurred during the study day. Enter N/A if a
                                                     question does not apply.</p>
                                                     <div class="question-list">
-                                                        @{
-                                                            var questions = new[]
-                                                            {
-                            "Which activity took the most time today? State the activity and approximate time.",
-                            "Is there any additional job or task that is not included above? If so, describe it.",
-                            "What, if anything, caused a delay or waiting time today?",
-                            "Which activity required rework or correction today? What caused the rework, if known?",
-                            "Which activities are performed repeatedly or follow the same steps most days?",
-                            "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
-                            "What change could make the process clearer, faster, or less repetitive?"
-                        };
-                                                        }
                                                         @for (var index = 0; index < questions.Length; index++)
                                                         {
                                                             <div class="question-item"><span class="question-number">@(index + 1)</span>
@@ -199,7 +187,7 @@
                                                         <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>
                                                     </footer>
                                                 </form>
-                                                <form id="logoutForm" asp-controller="Auth" asp-action="Logout" method="post" hidden>@Html.AntiForgeryToken()
+                                                <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()
                                                 </form>
                                             </main>
                                             <script id="department-roles"

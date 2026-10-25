@@ -17,12 +17,12 @@
             <div>
                 <p class="eyebrow">SUPERVISOR / MANAGER WORKSPACE</p>
                 <h1>Employee Forms</h1>
-                <p>Employee responses for @Model.Department.</p>
+                <p>Review submitted employee responses for your assigned department, @Model.Department.</p>
             </div>
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
                 <nav class="records-nav" aria-label="Form actions">
-                    <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">My Forms</a>
+                    <a class="button button-secondary" asp-route="MyFormsPage">My Forms</a>
                 </nav>
             </div>
         </header>
@@ -48,7 +48,7 @@
                 <div class="records-table-controls">
                     <div class="records-search">
                         <label for="employeeFormsSearch">Search responses</label>
-                        <input id="employeeFormsSearch" type="search" placeholder="Enter a keyword" autocomplete="off" />
+                        <input id="employeeFormsSearch" type="search" placeholder="Search employees, tasks, or answers" autocomplete="off" />
                     </div>
                     <div class="records-order">
                         <label for="employeeFormsOrderColumn">Sort by</label>
@@ -81,14 +81,16 @@
             <div class="records-export-actions">
                 @if (Model.Records.Count > 0)
                 {
-                    <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeFormsPdf">View As PDF</a>
+                    <a class="button button-secondary" asp-route="EmployeeFormsPdfPage">View As PDF</a>
+                    <a class="button button-secondary" asp-route="EmployeeFormsExcelPage">Download Excel Workbook</a>
                     <button class="button button-secondary" id="exportDepartmentCsv" type="button">Save As CSV</button>
                 }
-                <a class="button button-secondary" asp-controller="Home" asp-action="Index">Back</a>
+                <a class="button button-secondary" asp-route="@(User.HasClaim("account_type", "Manager") ? "ManagerFormPage" : "SupervisorFormPage")">Back</a>
             </div>
         </section>
     </main>
     <script id="employeeFormsData" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Records))</script>
+    <script id="employeeQuestionLabels" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(SupervisorValidation.Models.EmployeeFormDataViewModel.Questions))</script>
     <script src="~/js/employee-forms.js" asp-append-version="true"></script>
 </body>
 </html>

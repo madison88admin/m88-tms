@@ -18,14 +18,14 @@
 <body class="auth-landing auth-login">
     <main class="auth-layout">
         <section class="auth-stage" aria-label="Account login">
-            <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+            <a class="auth-logo-link" asp-route="LoginPage" aria-label="Madison 88">
                 <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
                      srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
             </a>
             <section class="auth-form-card" aria-labelledby="login-heading">
                 <p class="auth-form-eyebrow">Madison88 Workspace</p>
-                <h1 id="login-heading">Login</h1>
-                <p class="auth-form-description">Log in using your registered email address.</p>
+                <h1 id="login-heading">Sign in</h1>
+                <p class="auth-form-description">Sign in to access your account and assigned forms.</p>
 
                 @if (TempData["AuthSuccess"] is string successMessage)
                 {
@@ -33,8 +33,9 @@
                 }
                 <div asp-validation-summary="ModelOnly" class="auth-errors" role="alert"></div>
 
-                <form asp-controller="Auth" asp-action="Landing" method="post">
+                <form asp-route="LoginPage" method="post">
                     @Html.AntiForgeryToken()
+                    <input asp-for="ReturnUrl" type="hidden" />
                     <div class="auth-fields">
                         <div class="field">
                             <label asp-for="Email">Email</label>
@@ -53,11 +54,10 @@
                             <span asp-validation-for="Password" class="field-error"></span>
                         </div>
                     </div>
-                    <p class="auth-forgot-password"><a asp-controller="Auth" asp-action="ForgotPassword">Forgot password?</a></p>
-                    <button class="auth-action" type="submit">Login</button>
+                    <p class="auth-forgot-password"><a asp-route="ForgotPasswordPage">Forgot password?</a></p>
+                    <button class="auth-action" type="submit">Sign in</button>
                 </form>
-                <p class="auth-switch">Don't have a registration yet? <a asp-controller="Auth"
-                                                                             asp-action="Register">Register here</a></p>
+                <p class="auth-switch">Need an account? <a asp-route="RegistrationPage">Register</a></p>
                 </section>
                 <aside class="auth-login-message" aria-label="Workspace introduction">
                     <p class="auth-login-message-kicker">Time &amp; Motion Study</p>
@@ -92,7 +92,7 @@
                 </section>
 
                 <aside class="auth-aside auth-study-info" aria-labelledby="study-heading">
-                    <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+                    <a class="auth-logo-link" asp-route="LoginPage" aria-label="Madison 88">
                         <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
                              srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
                     </a>

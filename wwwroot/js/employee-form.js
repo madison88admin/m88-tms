@@ -101,8 +101,8 @@
         const prefix = `activities[${index}]`;
         return `<tr class="activity-row">
             <td><select class="task-select" name="${prefix}.Task" required aria-label="Core task">${taskOptionsMarkup(initial.task || "")}</select><input class="other-task" name="${prefix}.OtherTask" placeholder="Describe the other task" aria-label="Specify other task" hidden></td>
-            <td><input type="time" class="start-time" name="${prefix}.StartTime" placeholder="Select start time" required aria-label="Start time"></td>
-            <td><input type="time" class="end-time" name="${prefix}.EndTime" placeholder="Select end time" required aria-label="End time"></td>
+            <td><input type="time" class="start-time" name="${prefix}.StartTime" placeholder="Select a start time" required aria-label="Start time"></td>
+            <td><input type="time" class="end-time" name="${prefix}.EndTime" placeholder="Select an end time" required aria-label="End time"></td>
             <td><select name="${prefix}.Frequency" required aria-label="Frequency"><option value="" disabled hidden selected>Choose frequency</option><option>Daily</option><option>Weekly</option><option>Monthly</option><option>Quarterly</option></select></td>
             <td><input type="number" name="${prefix}.Volume" min="0" step="1" placeholder="Enter volume" required aria-label="Volume"></td>
             <td><input type="number" class="duration-minutes" name="${prefix}.DurationMinutes" min="0" step="1" placeholder="Calculated from times" readonly required aria-label="Duration in minutes"></td>

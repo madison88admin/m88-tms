@@ -19,10 +19,10 @@ public sealed class AuthController(
     private const string PasswordResetTicketCookie = "Madison88.PasswordResetTicket";
     private readonly OtpOptions _otp = otpOptions.Value;
 
-    [HttpGet]
-    public IActionResult Landing() => View(new LoginViewModel());
+    [HttpGet("/madison88-tms-login", Name = "LoginPage")]
+    public IActionResult Landing([FromQuery] string? returnUrl) => View(new LoginViewModel { ReturnUrl = returnUrl });
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-login")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Landing(LoginViewModel model, CancellationToken cancellationToken)
@@ -74,9 +74,15 @@ public sealed class AuthController(
             if (!string.IsNullOrWhiteSpace(session.ProfileDepartment))
                 claims.Add(new Claim("profile_department", session.ProfileDepartment));
             await HttpContext.SignInAsync("SupervisorCookie", new ClaimsPrincipal(new ClaimsIdentity(claims, "SupervisorCookie")));
-            return session.AccountType == "Employee"
-                ? RedirectToAction("Employee", "Home")
-                : RedirectToAction("Index", "Home");
+            if (IsAllowedReturnUrl(model.ReturnUrl, session.AccountType))
+                return LocalRedirect(model.ReturnUrl!);
+            return session.AccountType switch
+            {
+                "Employee" => RedirectToRoute("EmployeeFormPage"),
+                "Manager" => RedirectToRoute("ManagerFormPage"),
+                "Supervisor" => RedirectToRoute("SupervisorFormPage"),
+                _ => Forbid()
+            };
         }
         catch (SupabaseAuthException exception) when (exception.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Unauthorized)
         {
@@ -103,13 +109,13 @@ public sealed class AuthController(
         }
     }
 
-    [HttpGet]
+    [HttpGet("/madison88-tms-forgotpassword", Name = "ForgotPasswordPage")]
     public IActionResult ForgotPassword()
     {
         return View(new ForgotPasswordViewModel());
     }
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-forgotpassword", Name = "PasswordResetOtpRequest")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-recovery-request")]
     public async Task<IActionResult> SendPasswordResetOtp([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
@@ -169,7 +175,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-forgotpassword/verify", Name = "PasswordResetOtpVerify")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> VerifyPasswordResetOtp(
@@ -235,7 +241,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpGet]
+    [HttpGet("/madison88-tms-resetpassword", Name = "ResetPasswordPage")]
     public IActionResult ResetPassword()
     {
         SetPasswordResetSecurityHeaders();
@@ -246,7 +252,7 @@ public sealed class AuthController(
         return View(new ResetPasswordViewModel());
     }
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-resetpassword")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
@@ -276,7 +282,7 @@ public sealed class AuthController(
             Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
             logger.LogInformation("Password reset completed successfully.");
             TempData["AuthSuccess"] = "Your password has been changed. You can now log in.";
-            return RedirectToAction(nameof(Landing));
+            return RedirectToRoute("LoginPage");
         }
         catch (SupabasePasswordVerificationException exception)
         {
@@ -312,10 +318,10 @@ public sealed class AuthController(
         }
     }
 
-    [HttpGet]
+    [HttpGet("/madison88-tms-registration", Name = "RegistrationPage")]
     public IActionResult Register() => View(new RegistrationViewModel());
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-registration/check-email", Name = "RegistrationEmailCheck")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("otp")]
     public async Task<IActionResult> CheckRegistrationEmail([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
@@ -348,7 +354,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-registration/send-code", Name = "RegistrationCodeSend")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("otp")]
     public async Task<IActionResult> SendRegistrationCode([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
@@ -391,7 +397,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-registration")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Register(RegistrationViewModel model, CancellationToken cancellationToken)
@@ -421,7 +427,7 @@ public sealed class AuthController(
 
             await auth.CreateAccountAsync(model.Email, model.Password, model.Role, model.Department, cancellationToken);
             TempData["AuthSuccess"] = "Your account has been created. You can now log in.";
-            return RedirectToAction(nameof(Landing));
+            return RedirectToRoute("LoginPage");
         }
         catch (SupabaseAuthException exception)
         {
@@ -440,19 +446,36 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost]
+    [HttpPost("/madison88-tms-logout", Name = "LogoutPage")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Logout()
     {
         await HttpContext.SignOutAsync("SupervisorCookie");
-        return RedirectToAction(nameof(Landing));
+        return RedirectToRoute("LoginPage");
     }
 
     private void SetPasswordResetSecurityHeaders()
     {
         Response.Headers["Cache-Control"] = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
+    }
+
+    private bool IsAllowedReturnUrl(string? returnUrl, string accountType)
+    {
+        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))
+            return false;
+
+        var path = returnUrl.Split('?', '#')[0];
+        var allowedRoots = accountType switch
+        {
+            "Employee" => new[] { "/madison88-tms-employeeform", "/madison88-tms-myforms", "/madison88-tms-formdetails", "/madison88-tms-editform" },
+            "Supervisor" or "Manager" => new[] { "/madison88-tms-supervisorform", "/madison88-tms-managerform", "/madison88-tms-myforms", "/madison88-tms-employeeforms", "/madison88-tms-employeeforms-pdf", "/madison88-tms-employeeforms-excel", "/madison88-tms-formdetails", "/madison88-tms-editform" },
+            _ => []
+        };
+
+        return allowedRoots.Any(root => path.Equals(root, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase));
     }
 }
 

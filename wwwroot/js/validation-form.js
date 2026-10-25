@@ -80,10 +80,10 @@
 
     const timeRange = () =>
         '<td><div class="time-range-editor" data-time-range>' +
-            '<input id="Rows_INDEX__StartTimePicker" class="time-picker" type="time" step="60" aria-label="Start time" required>' +
+            '<input id="Rows_INDEX__StartTimePicker" class="time-picker" type="time" step="60" placeholder="Select start time" aria-label="Start time" required>' +
             '<input type="hidden" name="Rows[INDEX].StartTime" id="Rows_INDEX__StartTime" class="time-value"></div></td>' +
         '<td><div class="time-range-editor" data-time-range>' +
-            '<input id="Rows_INDEX__EndTimePicker" class="time-picker" type="time" step="60" aria-label="End time" required>' +
+            '<input id="Rows_INDEX__EndTimePicker" class="time-picker" type="time" step="60" placeholder="Select end time" aria-label="End time" required>' +
             '<input type="hidden" name="Rows[INDEX].EndTime" id="Rows_INDEX__EndTime" class="time-value"></div>' +
             '<span class="field-error" data-time-error></span></td>';
 

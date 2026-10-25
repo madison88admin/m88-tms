@@ -3,7 +3,10 @@
 @using System.Text.Json
 @{
     Layout = null;
-    ViewData["Title"] = "Manager/Supervisor Form";
+    var accountType = ViewData["AccountType"] as string ?? "Supervisor";
+    var isManager = accountType == "Manager";
+    var formRouteName = ViewData["FormRouteName"] as string ?? "SupervisorFormPage";
+    ViewData["Title"] = isManager ? "Manager Form" : "Supervisor Form";
     var departments = ValidationFormViewModel.DepartmentRoles.Keys
         .OrderBy(department => department, StringComparer.OrdinalIgnoreCase)
         .Select(department => new SelectListItem(department, department));
@@ -59,14 +62,16 @@
             <div class="hero-mark" aria-hidden="true">MSV</div>
             <div class="hero-copy">
                 <p class="eyebrow">WORKFORCE REVIEW · VALIDATION</p>
-                <h1>Manager/Supervisor Form</h1>
-                <p class="hero-description">Validate employee activity logs for the roles under your supervision.</p>
+                <h1>@(isManager ? "Manager Form" : "Supervisor Form")</h1>
+                <p class="hero-description">@(isManager
+                    ? "Review employee and supervisor submissions for your assigned department."
+                    : "Review and validate employee task information for your assigned department.")</p>
             </div>
             <div class="hero-side">
                 <partial name="_M88Logo" />
                 <nav class="hero-nav-links" aria-label="Form navigation">
-                    <a class="records-nav-link" asp-controller="Home" asp-action="MyForms">My Forms</a>
-                    <a class="records-nav-link" asp-controller="Home" asp-action="EmployeeForms">Employee Forms</a>
+                    <a class="records-nav-link" asp-route="MyFormsPage">My Forms</a>
+                    <a class="records-nav-link" asp-route="EmployeeFormsPage">Employee Forms</a>
                 </nav>
             </div>
             <div class="notice" role="note">
@@ -84,10 +89,10 @@
             {
                 <p class="draft-status" role="alert">Your account does not have a valid assigned department. Contact an administrator before completing this form.</p>
             }
-            <form asp-controller="Home" asp-action="Save" method="post" id="validationForm" novalidate target="_blank"
-                  data-excel-url="@Url.Action("ExportFormsExcel", "Home")"
+            <form asp-route="@formRouteName" method="post" id="validationForm" novalidate target="_blank"
+                  data-excel-url="@Url.RouteUrl("FormsExcelExport")"
                   data-account-email="@ViewData["AccountEmail"]"
-                  data-draft-url="@(Model.SubmissionId.HasValue ? "" : Url.Action("SaveDraft", "Home"))">
+                  data-draft-url="@(Model.SubmissionId.HasValue ? "" : Url.RouteUrl("SupervisorDraftSave"))">
                 @Html.AntiForgeryToken()
                 <input asp-for="SubmissionId" type="hidden" />
 
@@ -103,7 +108,7 @@
                         <div class="field">
                             <label asp-for="SupervisorName">Manager/Supervisor name <span class="required">*</span></label>
                             <input asp-for="SupervisorName" id="SupervisorName" autocomplete="name"
-                                   placeholder="e.g. Maritoni Sapinoso" required />
+                                   placeholder="Enter your full name" required />
                             <span asp-validation-for="SupervisorName" class="field-error"></span>
                         </div>
                         <div class="field">
@@ -152,7 +157,7 @@
                             </div>
                             <div class="field">
                                 <label asp-for="StudyDate">Study date / period <span class="required">*</span></label>
-                                <input asp-for="StudyDate" type="date" required />
+                                <input asp-for="StudyDate" type="date" placeholder="Select the study date" required />
                                 <span asp-validation-for="StudyDate" class="field-error"></span>
                             </div>
                         </div>
@@ -230,7 +235,7 @@
                                     asp-validation-for="Rows[i].AverageMinutes" class="field-error"></span></td>
                                     <td>
                                         <div class="time-range-editor" data-time-range>
-                                            <input id="Rows_@(i)__StartTimePicker" class="time-picker" type="time" step="60"
+                                            <input id="Rows_@(i)__StartTimePicker" class="time-picker" type="time" step="60" placeholder="Select start time"
                                                    aria-label="Start time" required />
                                             <input type="hidden" asp-for="Rows[i].StartTime" class="time-value" />
                                         </div>
@@ -238,7 +243,7 @@
                                     </td>
                                     <td>
                                         <div class="time-range-editor" data-time-range>
-                                            <input id="Rows_@(i)__EndTimePicker" class="time-picker" type="time" step="60"
+                                            <input id="Rows_@(i)__EndTimePicker" class="time-picker" type="time" step="60" placeholder="Select end time"
                                                    aria-label="End time" required />
                                             <input type="hidden" asp-for="Rows[i].EndTime" class="time-value" />
                                         </div>
@@ -373,7 +378,7 @@
                          tabindex="-1"></div>
                 </footer>
             </form>
-            <form id="logoutForm" asp-controller="Auth" asp-action="Logout" method="post" hidden>@Html.AntiForgeryToken()
+            <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()
             </form>
         </main>
         <script id="department-roles"

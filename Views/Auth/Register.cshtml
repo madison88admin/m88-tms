@@ -18,20 +18,20 @@
 <body class="auth-landing auth-register">
     <main class="auth-layout">
         <section class="auth-stage" aria-label="Account registration">
-            <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+            <a class="auth-logo-link" asp-route="LoginPage" aria-label="Madison 88">
                 <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
                      srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
             </a>
             <section class="auth-form-card auth-register-card" aria-labelledby="register-heading">
                 <p class="auth-form-eyebrow">Madison88 Workspace</p>
                 <h1 id="register-heading">Register</h1>
-                <p class="auth-form-description">Create your account using your email address.</p>
+                <p class="auth-form-description">Create an account to access the Time and Motion Study system.</p>
 
                 <div asp-validation-summary="ModelOnly" class="auth-errors" role="alert"></div>
 
-                <form asp-controller="Auth" asp-action="Register" method="post" data-registration-form
-                      data-send-code-url="@Url.Action("SendRegistrationCode", "Auth")"
-                      data-check-email-url="@Url.Action("CheckRegistrationEmail", "Auth")">
+                <form asp-route="RegistrationPage" method="post" data-registration-form
+                      data-send-code-url="@Url.RouteUrl("RegistrationCodeSend")"
+                      data-check-email-url="@Url.RouteUrl("RegistrationEmailCheck")">
                     @Html.AntiForgeryToken()
                     <div class="auth-fields">
                         <div class="field">
@@ -43,7 +43,7 @@
                         <div class="field">
                             <label asp-for="Department">Department</label>
                             <select asp-for="Department" required>
-                                <option value="" disabled>Select department</option>
+                                <option value="" disabled selected hidden>Select a department</option>
                                 @foreach (var department in SupervisorValidation.Models.ValidationFormViewModel.DepartmentRoles.Keys)
                                 {
                                     <option value="@department">@department</option>
@@ -92,12 +92,12 @@
                     </div>
                     <button class="auth-action" type="submit">Register</button>
                 </form>
-                <p class="auth-switch">Already registered? <a asp-controller="Auth" asp-action="Landing">Login here</a>
+                <p class="auth-switch">Already registered? <a asp-route="LoginPage">Sign in</a>
                 </p>
             </section>
         </section>
         <aside class="auth-aside" aria-label="Madison 88">
-            <a class="auth-logo-link" asp-controller="Auth" asp-action="Landing" aria-label="Madison 88">
+            <a class="auth-logo-link" asp-route="LoginPage" aria-label="Madison 88">
                 <img class="auth-logo" src="~/images/madison88-logo-transparent.png"
                      srcset="/images/madison88-logo-transparent-2x.png 2x" alt="Madison 88 logo" />
             </a>

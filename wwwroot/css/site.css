@@ -156,7 +156,7 @@ input, select, textarea {
     transition: border-color .16s ease, box-shadow .16s ease, background .16s ease;
 }
 
-input::placeholder, textarea::placeholder { color: #99a7b5; }
+input::placeholder, textarea::placeholder { color: #687785; opacity: 1; }
 input:focus, select:focus, textarea:focus { border-color: #5f92ba; box-shadow: 0 0 0 3px rgba(75, 133, 177, .15); }
 input:read-only, textarea:read-only { background: #f6f8fa; color: #53677b; }
 input[type="number"] { appearance: textfield; }
@@ -302,7 +302,7 @@ body.auth-landing { min-width: 0; }
 .auth-fields { display: grid; gap: 18px; }
 .auth-fields label { display: block; margin-bottom: 7px; color: #41423d; font-size: 12px; font-weight: 650; }
 .auth-fields input { display: block; width: 100%; min-height: 48px; padding: 0 13px; border: 1px solid #d8d8d2; border-radius: 7px; outline: none; background: #fff; color: var(--auth-ink); font-size: 14px; transition: border-color .15s ease, box-shadow .15s ease; }
-.auth-fields input::placeholder { color: #999a94; }
+.auth-fields input::placeholder { color: #666b70; opacity: 1; }
 .auth-fields input:focus { border-color: #5b5c55; box-shadow: 0 0 0 3px rgba(52, 54, 49, .12); }
 .auth-password-control { position: relative; }
 .auth-password-control input { padding-right: 68px; }
@@ -439,7 +439,7 @@ body.auth-landing {
 .auth-landing .auth-fields { display: grid; gap: 18px; }
 .auth-landing .auth-fields label { display: block; margin: 0 0 7px; color: #344958; font-size: 13px; font-weight: 650; }
 .auth-landing .auth-fields input { display: block; width: 100%; min-height: 48px; padding: 0 13px; border: 1px solid #cbd7df; border-radius: 7px; outline: none; background: #fff; color: #263744; font-size: 14px; }
-.auth-landing .auth-fields input::placeholder { color: #82929d; }
+.auth-landing .auth-fields input::placeholder { color: #66727b; opacity: 1; }
 .auth-landing .auth-fields input:focus { border-color: #3d7991; box-shadow: 0 0 0 3px rgba(54, 127, 149, .15); }
 .auth-landing .auth-password-control { position: relative; }
 .auth-landing .auth-password-control input { padding-right: 68px; }

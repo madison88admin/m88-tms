@@ -6,16 +6,7 @@
     var employee = Model.EmployeeForm;
     var supervisor = Model.SupervisorForm;
     var isSupervisorAccount = User.HasClaim("account_type", "Supervisor") || User.HasClaim("account_type", "Manager");
-    var employeeQuestions = new[]
-    {
-        "Which activity took the most time today? State the activity and approximate time.",
-        "Is there any additional job or task that is not included above? If so, describe it.",
-        "What, if anything, caused a delay or waiting time today?",
-        "Which activity required rework or correction today? What caused the rework, if known?",
-        "Which activities are performed repeatedly or follow the same steps most days?",
-        "Which activity required work outside the main system or involved duplicate encoding? Describe briefly.",
-        "What change could make the process clearer, faster, or less repetitive?"
-    };
+    var employeeQuestions = EmployeeFormDataViewModel.Questions;
     string Display(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     string Minutes(decimal value) => $"{value:0.##} min";
     string TimeDisplay(string? value) =>
@@ -75,7 +66,7 @@
                 <nav class="records-nav" aria-label="Record actions">
                     @if (!(Model.Type == "Employee" && isSupervisorAccount))
                     {
-                        <a class="button button-primary" asp-controller="Home" asp-action="EditForm" asp-route-id="@Model.Id">Edit Form</a>
+                        <a class="button button-primary" asp-route="EditFormPage" asp-route-id="@Model.Id">Edit Form</a>
                     }
                 </nav>
             </div>
@@ -218,15 +209,15 @@
             <button class="button button-secondary" type="button" onclick="window.print()">Save As PDF</button>
             @if (Model.Type == "Employee" && isSupervisorAccount)
             {
-                <a class="button button-secondary" asp-controller="Home" asp-action="EmployeeForms">Back</a>
+                <a class="button button-secondary" asp-route="EmployeeFormsPage">Back</a>
             }
             else if (Model.Type == "Employee")
             {
-                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back</a>
+                <a class="button button-secondary" asp-route="MyFormsPage">Back</a>
             }
             else
             {
-                <a class="button button-secondary" asp-controller="Home" asp-action="MyForms">Back</a>
+                <a class="button button-secondary" asp-route="MyFormsPage">Back</a>
             }
         </div>
     </main>
