@@ -136,13 +136,25 @@ public class HomeController : Controller
             var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             records.AddRange(submissions.Select(record => ToDepartmentFormRecord(record, emails)));
+            records = records.OrderByDescending(record => record.CreatedAt).ToList();
+            return View(new EmployeeDepartmentFormsViewModel
+            {
+                Department = department,
+                Records = records,
+                EmployeeSheets = BuildEmployeeResponseSheets(records)
+            });
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
             _logger.LogError(exception, "Could not load employee forms for the signed-in supervisor's assigned department.");
             ViewData["EmployeeFormsError"] = "Employee forms for this department could not be loaded. Check the database and server configuration, then try again.";
         }
-        return View(new EmployeeDepartmentFormsViewModel { Department = department, Records = records });
+        return View(new EmployeeDepartmentFormsViewModel
+        {
+            Department = department,
+            Records = records,
+            EmployeeSheets = BuildEmployeeResponseSheets(records)
+        });
     }
 
     [Authorize(Policy = "SupervisorOnly")]
@@ -823,6 +835,104 @@ public class HomeController : Controller
                 ? "{}"
                 : record.FormData.GetRawText()
         };
+
+    private static IReadOnlyList<EmployeeResponseSheetViewModel> BuildEmployeeResponseSheets(
+        IReadOnlyList<EmployeeDepartmentFormRecordViewModel> records)
+    {
+        var employees = records
+            .GroupBy(record => record.UserId)
+            .Select(group =>
+            {
+                var name = group.OrderByDescending(record => record.CreatedAt)
+                    .Select(record => (record.EmployeeName ?? string.Empty).Trim())
+                    .FirstOrDefault(employeeName => !string.IsNullOrWhiteSpace(employeeName));
+                name = string.IsNullOrWhiteSpace(name)
+                    ? group.Select(record => (record.Email ?? string.Empty).Trim()).FirstOrDefault(email => !string.IsNullOrWhiteSpace(email))
+                        ?? $"Employee {group.Key.ToString("N")[..8]}"
+                    : name;
+                var nameParts = SplitEmployeeName(name);
+                return new EmployeeNameParts(group.Key, name, nameParts.Surname, nameParts.GivenNames);
+            })
+            .OrderBy(employee => employee.Surname, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(employee => employee.GivenNames, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(employee => employee.UserId)
+            .ToArray();
+
+        var assignedNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "All Responses" };
+        var sheets = new List<EmployeeResponseSheetViewModel>(employees.Length);
+        foreach (var surnameGroup in employees.GroupBy(employee => employee.Surname, StringComparer.OrdinalIgnoreCase))
+        {
+            var sameSurname = surnameGroup.ToArray();
+            foreach (var employee in sameSurname)
+            {
+                var firstInitial = GetInitials(employee.GivenNames, 1);
+                var sheetName = sameSurname.Length == 1
+                    ? employee.Surname
+                    : $"{employee.Surname}_{firstInitial}";
+                if (sameSurname.Length > 1)
+                {
+                    var sameInitial = sameSurname
+                        .Where(other => GetInitials(other.GivenNames, 1).Equals(firstInitial, StringComparison.OrdinalIgnoreCase))
+                        .ToArray();
+                    if (sameInitial.Length > 1)
+                    {
+                        var initials = GetInitials(employee.GivenNames, int.MaxValue);
+                        sheetName = $"{employee.Surname}_{initials}";
+                        if (sameInitial.Count(other => GetInitials(other.GivenNames, int.MaxValue).Equals(initials, StringComparison.OrdinalIgnoreCase)) > 1)
+                            sheetName = $"{sheetName}_{employee.UserId.ToString("N")[..6]}";
+                    }
+                }
+
+                if (!assignedNames.Add(sheetName))
+                {
+                    var baseName = sheetName;
+                    var userId = employee.UserId.ToString("N");
+                    for (var identifierLength = 6; ; identifierLength = Math.Min(identifierLength + 2, userId.Length))
+                    {
+                        sheetName = $"{baseName}_{userId[..identifierLength]}";
+                        if (assignedNames.Add(sheetName))
+                            break;
+                        if (identifierLength == userId.Length)
+                            throw new InvalidOperationException("Employee response sheet names could not be made unique.");
+                    }
+                }
+                sheets.Add(new EmployeeResponseSheetViewModel
+                {
+                    UserId = employee.UserId,
+                    EmployeeName = employee.Name,
+                    SheetName = sheetName
+                });
+            }
+        }
+
+        return sheets;
+    }
+
+    private static (string Surname, string GivenNames) SplitEmployeeName(string name)
+    {
+        var commaIndex = name.IndexOf(',');
+        if (commaIndex >= 0)
+        {
+            var surname = name[..commaIndex].Trim();
+            var givenNames = name[(commaIndex + 1)..].Trim();
+            return (string.IsNullOrWhiteSpace(surname) ? name.Trim() : surname, givenNames);
+        }
+
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length > 1
+            ? (parts[^1], string.Join(' ', parts[..^1]))
+            : (name.Trim(), string.Empty);
+    }
+
+    private static string GetInitials(string givenNames, int count)
+    {
+        var initials = string.Concat(givenNames
+            .Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(part => char.ToUpperInvariant(part[0])));
+        return initials.Length == 0 ? "?" : initials[..Math.Min(count, initials.Length)];
+    }
+
+    private sealed record EmployeeNameParts(Guid UserId, string Name, string Surname, string GivenNames);
 
     private static bool TryGetEmployeeSummary(JsonElement formData, out string employeeName, out string department, out string position, out DateOnly? studyDate)
     {

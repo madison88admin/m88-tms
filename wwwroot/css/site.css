@@ -902,6 +902,15 @@ body.auth-landing {
 .records-table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .records-table th, .records-table td { padding: 12px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: middle; }
 .records-table th { background: #f4f7fa; color: #4f6478; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; }
+.employee-workbook-heading { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+.employee-workbook-heading h2 { margin-bottom: 4px; }
+.employee-workbook-description, .employee-sheet-description { margin: 0; color: var(--muted); font-size: 13px; }
+.employee-response-count { flex: 0 0 auto; border-radius: 999px; padding: 6px 11px; background: #edf5fa; color: var(--navy); font-size: 12px; font-weight: 700; }
+.employee-workbook-tabs { display: flex; gap: 4px; overflow-x: auto; border-bottom: 1px solid var(--line); padding: 14px 8px 0; }
+.employee-workbook-tab { flex: 0 0 auto; min-height: 40px; border: 1px solid transparent; border-bottom: 0; border-radius: 8px 8px 0 0; padding: 0 15px; background: #f4f7fa; color: #4f6478; cursor: pointer; font: inherit; font-size: 13px; white-space: nowrap; }
+.employee-workbook-tab:hover { background: #eaf1f6; color: var(--navy); }
+.employee-workbook-tab.is-active { border-color: var(--line); background: #fff; color: var(--navy); font-weight: 700; box-shadow: 0 -2px 0 var(--navy) inset; }
+.employee-sheet-description { padding: 10px 2px 0; }
 .record-row-actions { display: flex; align-items: center; gap: 12px; white-space: nowrap; }
 .record-row-actions a, .record-delete { border: 0; padding: 0; background: none; color: #175c80; cursor: pointer; font: inherit; font-weight: 700; text-decoration: none; }
 .record-delete { color: #a23f37; }
@@ -927,6 +936,8 @@ body.auth-landing {
     .records-export-actions { flex-wrap: wrap; }
     .records-table-controls-wide { align-items: flex-end; flex-direction: column; }
     .records-pdf-toolbar { justify-items: start; }
+    .employee-workbook-heading { align-items: flex-start; flex-direction: column; }
+    .employee-workbook-tabs { margin-right: -4px; margin-left: -4px; }
 }
 
 @media (max-width: 540px) {

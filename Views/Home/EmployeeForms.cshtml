@@ -32,34 +32,51 @@
             <p class="records-alert records-alert-error" role="alert">@error</p>
         }
         <section class="records-card">
-            <h2>Department Employee Responses</h2>
+            <div class="employee-workbook-heading">
+                <div>
+                    <h2>Department Employee Responses</h2>
+                    <p class="employee-workbook-description">Browse all submissions or select an employee sheet to view their response history.</p>
+                </div>
+                <span class="employee-response-count">@Model.Records.Count response@(Model.Records.Count == 1 ? "" : "s")</span>
+            </div>
             @if (Model.Records.Count == 0 && ViewData["EmployeeFormsError"] is null)
             {
-                <p class="records-empty">No employee forms have been submitted for this department.</p>
+                <p class="records-empty">No employee responses have been submitted for this department yet.</p>
             }
             @if (Model.Records.Count > 0)
             {
                 <div class="records-table-controls">
                     <div class="records-search">
-                        <label for="employeeFormsSearch">Search all responses</label>
+                        <label for="employeeFormsSearch">Search responses</label>
                         <input id="employeeFormsSearch" type="search" placeholder="Enter a keyword" autocomplete="off" />
-                        <button class="button button-secondary" id="employeeFormsSearchButton" type="button">Search</button>
                     </div>
                     <div class="records-order">
-                        <label for="employeeFormsOrderColumn">Order By:</label>
-                        <select id="employeeFormsOrderColumn" aria-label="Order by column"></select>
+                        <label for="employeeFormsOrderColumn">Sort by</label>
+                        <select id="employeeFormsOrderColumn" aria-label="Sort by column"></select>
                         <select id="employeeFormsOrderDirection" aria-label="Sort direction">
                             <option value="asc">Ascending</option>
                             <option value="desc" selected>Descending</option>
                         </select>
                     </div>
                 </div>
-                <div class="records-table-wrap records-spreadsheet-wrap">
+                <div class="records-table-wrap records-spreadsheet-wrap" id="employeeResponsesPanel" role="tabpanel" aria-labelledby="employeeSheetAll" tabindex="0">
                     <table class="records-table records-spreadsheet" id="employeeFormsTable">
                         <thead></thead>
                         <tbody></tbody>
                     </table>
                 </div>
+                <p id="employeeSearchEmpty" class="records-empty employee-search-empty" hidden>No responses match this search in the selected sheet.</p>
+                <nav class="employee-workbook-tabs" aria-label="Response workbook sheets" role="tablist">
+                    <button class="employee-workbook-tab is-active" type="button" role="tab" aria-selected="true"
+                            data-sheet-user-id="" id="employeeSheetAll" aria-controls="employeeResponsesPanel" tabindex="0">All Responses</button>
+                    @foreach (var sheet in Model.EmployeeSheets)
+                    {
+                        <button class="employee-workbook-tab" type="button" role="tab" aria-selected="false" tabindex="-1"
+                                data-sheet-user-id="@sheet.UserId" title="@sheet.EmployeeName" aria-controls="employeeResponsesPanel"
+                                id="employeeSheet_@sheet.UserId">@sheet.SheetName</button>
+                    }
+                </nav>
+                <p id="employeeSheetDescription" class="employee-sheet-description" data-department="@Model.Department" aria-live="polite">Showing all responses for @Model.Department.</p>
             }
             <div class="records-export-actions">
                 @if (Model.Records.Count > 0)

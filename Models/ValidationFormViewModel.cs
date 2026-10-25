@@ -101,7 +101,9 @@ public sealed class ValidationFormViewModel : IValidatableObject
     public string Position { get; set; } = string.Empty;
 
     [Required]
-    [Range(typeof(decimal), "0.5", "1000000", ErrorMessage = "Headcount must be at least 0.5 FTE.")]
+    [Range(typeof(decimal), "0.5", "1000000",
+    ErrorMessage = "Headcount must be at least 0.5 FTE.",
+    ParseLimitsInInvariantCulture = true)]
     public decimal Headcount { get; set; }
 
     [Required]

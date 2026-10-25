@@ -2,10 +2,13 @@
     const dataElement = document.getElementById("employeeFormsData");
     const table = document.getElementById("employeeFormsTable");
     const search = document.getElementById("employeeFormsSearch");
-    const searchButton = document.getElementById("employeeFormsSearchButton");
     const orderColumn = document.getElementById("employeeFormsOrderColumn");
     const orderDirection = document.getElementById("employeeFormsOrderDirection");
     const exportButton = document.getElementById("exportDepartmentCsv");
+    const sheetDescription = document.getElementById("employeeSheetDescription");
+    const searchEmpty = document.getElementById("employeeSearchEmpty");
+    const responsePanel = document.getElementById("employeeResponsesPanel");
+    const sheetTabs = [...document.querySelectorAll(".employee-workbook-tab")];
     if (!dataElement || !table || !search || !orderColumn || !orderDirection) return;
 
     const get = (object, key) => {
@@ -71,10 +74,12 @@
     ];
     const headers = [
         "Date and Time the Form Was Saved/Completed",
+        "Form",
         "Email Account/Registered Account",
         "A - Employee Name",
         "A - Department/Team",
         "A - Position/Role",
+        "Response Status",
         "A - Immediate Supervisor",
         "A - Study Date",
         "A - Total Working Hours"
@@ -129,10 +134,12 @@
         const fields = get(formData, "fields") || {};
         const data = [
             dateTime(get(record, "CreatedAt")),
+            "Employee Workday Record",
             get(record, "Email"),
             get(fields, "employeeName") || get(record, "EmployeeName"),
             get(fields, "departmentTeam") || get(record, "Department"),
             get(fields, "positionRole") || get(record, "Position"),
+            "Submitted",
             get(fields, "immediateSupervisor"),
             dateOnly(get(fields, "studyDate") || get(record, "StudyDate")),
             get(fields, "totalWorkingHours")
@@ -145,11 +152,14 @@
         return { record, values: data, timestamp: new Date(get(record, "CreatedAt")).getTime() };
     });
     const body = table.tBodies[0];
+    let activeUserId = "";
     const render = () => {
         const query = search.value.trim().toLocaleLowerCase();
         const columnIndex = Number(orderColumn.value) || 0;
         const direction = orderDirection.value === "asc" ? 1 : -1;
-        const filtered = valueRows.filter(row => row.values.join(" ").toLocaleLowerCase().includes(query));
+        const filtered = valueRows.filter(row =>
+            (!activeUserId || String(get(row.record, "UserId")) === activeUserId)
+            && row.values.join(" ").toLocaleLowerCase().includes(query));
         filtered.sort((left, right) => {
             if (columnIndex === 0) return (left.timestamp - right.timestamp) * direction;
             const leftText = left.values[columnIndex] || "";
@@ -174,12 +184,39 @@
             link.textContent = "View / Open Form";
             actionCell.append(link);
         }
+        if (searchEmpty) searchEmpty.hidden = filtered.length > 0;
         return filtered;
     };
     search.addEventListener("input", render);
-    searchButton?.addEventListener("click", render);
     orderColumn.addEventListener("change", render);
     orderDirection.addEventListener("change", render);
+    sheetTabs.forEach(tab => tab.addEventListener("click", () => {
+        activeUserId = tab.dataset.sheetUserId || "";
+        sheetTabs.forEach(item => {
+            const selected = item === tab;
+            item.classList.toggle("is-active", selected);
+            item.setAttribute("aria-selected", String(selected));
+            item.tabIndex = selected ? 0 : -1;
+        });
+        if (responsePanel) responsePanel.setAttribute("aria-labelledby", tab.id);
+        if (sheetDescription) {
+            sheetDescription.textContent = activeUserId
+                ? `Showing responses for ${tab.title}.`
+                : `Showing all responses for ${sheetDescription.dataset.department}.`;
+        }
+        render();
+    }));
+    sheetTabs.forEach((tab, index) => tab.addEventListener("keydown", event => {
+        let nextIndex = index;
+        if (event.key === "ArrowRight") nextIndex = (index + 1) % sheetTabs.length;
+        else if (event.key === "ArrowLeft") nextIndex = (index - 1 + sheetTabs.length) % sheetTabs.length;
+        else if (event.key === "Home") nextIndex = 0;
+        else if (event.key === "End") nextIndex = sheetTabs.length - 1;
+        else return;
+        event.preventDefault();
+        sheetTabs[nextIndex].focus();
+        sheetTabs[nextIndex].click();
+    }));
     render();
 
     exportButton?.addEventListener("click", () => {

@@ -38,6 +38,14 @@ public sealed class EmployeeDepartmentFormsViewModel
 {
     public string Department { get; init; } = string.Empty;
     public IReadOnlyList<EmployeeDepartmentFormRecordViewModel> Records { get; init; } = [];
+    public IReadOnlyList<EmployeeResponseSheetViewModel> EmployeeSheets { get; init; } = [];
+}
+
+public sealed class EmployeeResponseSheetViewModel
+{
+    public Guid UserId { get; init; }
+    public string EmployeeName { get; init; } = string.Empty;
+    public string SheetName { get; init; } = string.Empty;
 }
 
 public sealed class EmployeeDepartmentFormRecordViewModel
