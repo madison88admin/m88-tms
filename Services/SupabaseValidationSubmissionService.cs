@@ -220,14 +220,19 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         request.Headers.Add("apikey", _settings.ServiceRoleKey);
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
         if (rangeStart.HasValue && rangeEnd.HasValue)
-            request.Headers.Add("Range", $"{rangeStart}-{rangeEnd}");
+        {
+            // PostgREST uses the non-byte "items" range unit. Add the raw range without
+            // .NET's standard Range parser, which only accepts values such as "bytes=0-999".
+            request.Headers.TryAddWithoutValidation("Range-Unit", "items");
+            request.Headers.TryAddWithoutValidation("Range", $"{rangeStart}-{rangeEnd}");
+        }
         return request;
     }
 
     private void EnsureDepartmentLookupConfigured(string department)
     {
-        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
-            throw new InvalidOperationException("A valid department assignment is required for employee form access.");
+        if (string.IsNullOrWhiteSpace(department))
+            throw new InvalidOperationException("An assigned department is required for employee form access.");
         if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey))
             throw new InvalidOperationException("Department-scoped employee form access requires Supabase:ServiceRoleKey in server-side configuration.");
     }

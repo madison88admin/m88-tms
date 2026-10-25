@@ -131,21 +131,20 @@ public class HomeController : Controller
         return View(records);
     }
 
-    [Authorize(Policy = "SupervisorOnly")]
+    [Authorize(Policy = "EmployeeFormsAccess")]
     [HttpGet("/madison88-tms-employeeforms", Name = "EmployeeFormsPage")]
     public async Task<IActionResult> EmployeeForms(CancellationToken cancellationToken)
     {
-        var department = User.FindFirstValue("department") ?? string.Empty;
+        var department = EmployeeFormsAuthorization.GetDepartment(User) ?? string.Empty;
         var records = new List<EmployeeDepartmentFormRecordViewModel>();
-        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+        if (string.IsNullOrWhiteSpace(department))
         {
-            ViewData["EmployeeFormsError"] = "No valid department is assigned to this account. Ask an administrator to assign app_metadata.department in Supabase Auth, then sign out and back in.";
-            return View(new EmployeeDepartmentFormsViewModel { Department = department });
+            return Forbid();
         }
 
         try
         {
-            var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
+            var submissions = await ListEmployeeSubmissionsForDepartmentAsync(department, cancellationToken);
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             records.AddRange(submissions.Select(record => ToDepartmentFormRecord(record, emails)));
             records = records.OrderByDescending(record => record.CreatedAt).ToList();
@@ -169,16 +168,16 @@ public class HomeController : Controller
         });
     }
 
-    [Authorize(Policy = "SupervisorOnly")]
+    [Authorize(Policy = "EmployeeFormsAccess")]
     [HttpGet("/madison88-tms-employeeforms-pdf", Name = "EmployeeFormsPdfPage")]
     public async Task<IActionResult> EmployeeFormsPdf(CancellationToken cancellationToken)
     {
-        var department = User.FindFirstValue("department") ?? string.Empty;
-        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+        var department = EmployeeFormsAuthorization.GetDepartment(User) ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(department))
             return Forbid();
         try
         {
-            var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
+            var submissions = await ListEmployeeSubmissionsForDepartmentAsync(department, cancellationToken);
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             var records = submissions.Select(record => ToDepartmentFormRecord(record, emails)).ToArray();
             return View(new EmployeeDepartmentFormsViewModel { Department = department, Records = records });
@@ -190,17 +189,17 @@ public class HomeController : Controller
         }
     }
 
-    [Authorize(Policy = "SupervisorOnly")]
+    [Authorize(Policy = "EmployeeFormsAccess")]
     [HttpGet("/madison88-tms-employeeforms-excel", Name = "EmployeeFormsExcelPage")]
     public async Task<IActionResult> EmployeeFormsExcel(CancellationToken cancellationToken)
     {
-        var department = User.FindFirstValue("department") ?? string.Empty;
-        if (!ValidationFormViewModel.DepartmentRoles.ContainsKey(department))
+        var department = EmployeeFormsAuthorization.GetDepartment(User) ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(department))
             return Forbid();
 
         try
         {
-            var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
+            var submissions = await ListEmployeeSubmissionsForDepartmentAsync(department, cancellationToken);
             var emails = await _auth.GetEmailsByUserIdsAsync(
                 submissions.Select(record => record.UserId).Distinct().ToArray(),
                 cancellationToken);
@@ -576,11 +575,12 @@ public class HomeController : Controller
                     });
                 }
 
-                var department = User.FindFirstValue("department");
+                var department = EmployeeFormsAuthorization.GetDepartment(User);
                 if (!string.IsNullOrWhiteSpace(department))
                 {
                     var employeeRecord = await _submissions.GetEmployeeSubmissionByDepartmentAsync(department, id, cancellationToken);
-                    if (employeeRecord is not null)
+                    if (employeeRecord is not null
+                        && string.Equals(employeeRecord.Department, department, StringComparison.Ordinal))
                     {
                         return View("FormDetails", new FormRecordDetailsViewModel
                         {
@@ -1039,6 +1039,19 @@ public class HomeController : Controller
         return trustedDepartment is not null && ValidationFormViewModel.DepartmentRoles.ContainsKey(trustedDepartment)
             ? trustedDepartment
             : string.Empty;
+    }
+
+    private async Task<IReadOnlyList<EmployeeSubmission>> ListEmployeeSubmissionsForDepartmentAsync(
+        string department,
+        CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(department))
+            throw new InvalidOperationException("An assigned department is required to read employee responses.");
+
+        var submissions = await _submissions.ListEmployeeSubmissionsByDepartmentAsync(department, cancellationToken);
+        return submissions
+            .Where(record => string.Equals(record.Department, department, StringComparison.Ordinal))
+            .ToArray();
     }
 
     private static bool TrySetEmployeeDepartment(JsonElement formData, string department, out JsonElement assignedFormData)

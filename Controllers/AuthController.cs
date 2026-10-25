@@ -19,6 +19,15 @@ public sealed class AuthController(
     private const string PasswordResetTicketCookie = "Madison88.PasswordResetTicket";
     private readonly OtpOptions _otp = otpOptions.Value;
 
+    [HttpGet("/madison88-tms-access-denied", Name = "AccessDeniedPage")]
+    public IActionResult AccessDenied()
+    {
+        ViewData["HasEmployeeFormsRole"] = User.HasClaim("account_type", "Supervisor")
+            || User.HasClaim("account_type", "Manager");
+        ViewData["HasEmployeeFormsDepartment"] = EmployeeFormsAuthorization.GetDepartment(User) is not null;
+        return View();
+    }
+
     [HttpGet("/madison88-tms-login", Name = "LoginPage")]
     public IActionResult Landing([FromQuery] string? returnUrl) => View(new LoginViewModel { ReturnUrl = returnUrl });
 
@@ -62,6 +71,13 @@ public sealed class AuthController(
         try
         {
             var session = await auth.SignInWithPasswordAsync(model.Email, model.Password, cancellationToken);
+            if (session.AccountType is not ("Employee" or "Supervisor" or "Manager"))
+            {
+                logger.LogWarning("Sign-in was denied because the account has no recognized trusted account type.");
+                ModelState.AddModelError(string.Empty, "This account is not configured for access. Contact an administrator.");
+                return View(model);
+            }
+
             var claims = new List<Claim>
             {
                 new(ClaimTypes.NameIdentifier, session.UserId.ToString()),

@@ -107,7 +107,9 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
             email,
             password,
             email_confirm = true,
-            app_metadata = new { account_type = role },
+            // Department used for authorization is written to app_metadata by the server.
+            // Keep user_metadata.department for the employee/supervisor form profile.
+            app_metadata = new { account_type = role, department },
             user_metadata = new { department }
         }, _settings.ServiceRoleKey);
         using var response = await http.SendAsync(request, cancellationToken);
@@ -126,22 +128,28 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
             && accountTypeValue.ValueKind == JsonValueKind.String
             && accountTypeValue.GetString() is "Employee" or "Supervisor" or "Manager"
                 ? accountTypeValue.GetString()!
-                : "Supervisor";
-        var department = appMetadata.ValueKind == JsonValueKind.Object
-            && appMetadata.TryGetProperty("department", out var departmentValue)
-            && departmentValue.ValueKind == JsonValueKind.String
-            && departmentValue.GetString() is { } configuredDepartment
-            && ValidationFormViewModel.DepartmentRoles.ContainsKey(configuredDepartment)
-                ? configuredDepartment
                 : string.Empty;
         var profileDepartment = user.TryGetProperty("user_metadata", out var userMetadata)
             && userMetadata.ValueKind == JsonValueKind.Object
             && userMetadata.TryGetProperty("department", out var profileDepartmentValue)
             && profileDepartmentValue.ValueKind == JsonValueKind.String
             && profileDepartmentValue.GetString() is { } selectedDepartment
-            && ValidationFormViewModel.DepartmentRoles.ContainsKey(selectedDepartment)
-                ? selectedDepartment
+            && !string.IsNullOrWhiteSpace(selectedDepartment)
+                ? selectedDepartment.Trim()
                 : string.Empty;
+        var trustedDepartment = appMetadata.ValueKind == JsonValueKind.Object
+            && appMetadata.TryGetProperty("department", out var departmentValue)
+            && departmentValue.ValueKind == JsonValueKind.String
+            && departmentValue.GetString() is { } configuredDepartment
+            && !string.IsNullOrWhiteSpace(configuredDepartment)
+                ? configuredDepartment.Trim()
+                : string.Empty;
+        // Older supervisor/manager accounts stored their registration department only in
+        // user_metadata. Prefer the server-managed app_metadata assignment, then fall back
+        // to the validated department on the authenticated account for these legacy users.
+        var department = trustedDepartment.Length > 0
+            ? trustedDepartment
+            : accountType is "Supervisor" or "Manager" ? profileDepartment : string.Empty;
         return new SupabaseUserSession(
             user.GetProperty("id").GetGuid(),
             user.GetProperty("email").GetString() ?? email,

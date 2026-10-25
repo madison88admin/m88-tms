@@ -1,0 +1,32 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "Access denied";
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Access denied | Madison88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+</head>
+<body>
+    <main class="records-page">
+        <section class="records-card">
+            <p class="eyebrow">ACCOUNT ACCESS</p>
+            <h1>Access denied</h1>
+            <p>Your account is signed in but does not have permission to open this page.</p>
+            @if (ViewData["HasEmployeeFormsRole"] is bool hasRole && !hasRole)
+            {
+                <p class="records-alert records-alert-error">The account role claim is not Manager or Supervisor.</p>
+            }
+            @if (ViewData["HasEmployeeFormsDepartment"] is bool hasDepartment && !hasDepartment)
+            {
+                <p class="records-alert records-alert-error">No department was found on the signed-in account. Employee Forms uses the department assigned to that account, not a department supplied in a URL or request.</p>
+            }
+            <p>After the account assignment is corrected, sign out and sign in again so the application refreshes its claims.</p>
+            <a class="button button-secondary" asp-route="LoginPage">Return to login</a>
+        </section>
+    </main>
+</body>
+</html>

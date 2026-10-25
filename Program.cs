@@ -115,7 +115,7 @@ builder.Services.AddAuthentication("SupervisorCookie")
     .AddCookie("SupervisorCookie", options =>
     {
         options.LoginPath = "/madison88-tms-login";
-        options.AccessDeniedPath = "/madison88-tms-login";
+        options.AccessDeniedPath = "/madison88-tms-access-denied";
         options.Cookie.Name = "SupervisorValidation.Auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;
@@ -129,6 +129,9 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("SupervisorOnly", policy =>
         policy.RequireAuthenticatedUser().RequireAssertion(context =>
             context.User.HasClaim("account_type", "Supervisor") || context.User.HasClaim("account_type", "Manager")));
+    options.AddPolicy("EmployeeFormsAccess", policy =>
+        policy.RequireAuthenticatedUser().RequireAssertion(context =>
+            EmployeeFormsAuthorization.CanAccess(context.User)));
     options.AddPolicy("EmployeeOnly", policy =>
         policy.RequireAuthenticatedUser().RequireClaim("account_type", "Employee"));
 });
