@@ -19,6 +19,7 @@
 
 body {
     min-width: 0;
+    overflow-x: hidden;
     margin: 0;
     background:
         radial-gradient(ellipse at 8% 0%, rgba(198, 218, 236, .36), transparent 34rem),
@@ -401,7 +402,7 @@ body.auth-landing {
 }
 
 .auth-register .auth-logo-link { align-self: flex-end; }
-.auth-register .auth-logo { width: clamp(205px, 23vw, 285px); filter: brightness(0) invert(1) drop-shadow(0 2px 5px rgba(0, 0, 0, .6)); }
+.auth-register .auth-logo { width: clamp(205px, 23vw, 285px); filter: none; }
 
 .auth-landing.auth-register .auth-layout { display: block; min-height: 100vh; }
 .auth-landing.auth-register .auth-stage {
@@ -425,7 +426,7 @@ body.auth-landing {
 .auth-register .auth-register-card { background: #fff; }
 
 .auth-logo-link { position: relative; z-index: 1; display: inline-flex; border-radius: 8px; }
-.auth-logo { display: block; width: clamp(220px, 25vw, 330px); height: auto; border-radius: 8px; }
+.auth-logo { display: block; width: clamp(220px, 25vw, 330px); height: auto; border-radius: 4px; }
 .auth-landing .auth-aside-copy { position: relative; z-index: 1; max-width: 520px; padding: 40px 0; }
 .auth-landing .auth-aside-kicker { color: #c8d9e6; }
 .auth-landing .auth-aside h2 { max-width: 500px; color: #fff; font-family: "Segoe UI", Arial, sans-serif; font-size: clamp(38px, 5vw, 62px); font-weight: 600; letter-spacing: -.045em; line-height: 1.08; }
@@ -611,7 +612,7 @@ body.auth-landing {
     right: clamp(20px, 4vw, 48px);
     left: auto;
 }
-.auth-landing.auth-login .auth-logo { filter: brightness(0) invert(1) drop-shadow(0 2px 5px rgba(0, 0, 0, .6)); }
+.auth-landing.auth-login .auth-logo { filter: none; }
 .auth-landing.auth-login .auth-form-card { background: #fff; }
 
 /* Login composition */

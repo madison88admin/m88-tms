@@ -6,7 +6,9 @@
     var accountType = ViewData["AccountType"] as string ?? "Supervisor";
     var isManager = accountType == "Manager";
     var formRouteName = ViewData["FormRouteName"] as string ?? "SupervisorFormPage";
-    ViewData["Title"] = isManager ? "Manager Form" : "Supervisor Form";
+    ViewData["Title"] = isManager
+        ? "Time and Motion Study - Manager Validation Form"
+        : "Time and Motion Study - Supervisor Validation Form";
     var departments = ValidationFormViewModel.DepartmentRoles.Keys
         .OrderBy(department => department, StringComparer.OrdinalIgnoreCase)
         .Select(department => new SelectListItem(department, department));
@@ -62,7 +64,7 @@
             <div class="hero-mark" aria-hidden="true">@(isManager ? "MV" : "SV")</div>
             <div class="hero-copy">
                 <p class="eyebrow">WORKFORCE REVIEW · VALIDATION</p>
-                <h1>@(isManager ? "Manager Form" : "Supervisor Form")</h1>
+                <h1>@(isManager ? "Time and Motion Study - Manager Validation Form" : "Time and Motion Study - Supervisor Validation Form")</h1>
                 <p class="hero-description">@(isManager
                     ? "Review employee and supervisor submissions for your assigned department."
                     : "Review and validate employee task information for your assigned department.")</p>

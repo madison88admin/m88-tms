@@ -307,7 +307,7 @@ public class HomeController : Controller
                 var row = new List<string?>
                 {
                     record.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd - HH:mm:ss", CultureInfo.InvariantCulture),
-                    "Employee Workday Record",
+                    "Time and Motion Study - Employee Forms",
                     record.Email,
                     string.IsNullOrWhiteSpace(fields.EmployeeName) ? record.EmployeeName : fields.EmployeeName,
                     string.IsNullOrWhiteSpace(fields.DepartmentTeam) ? record.Department : fields.DepartmentTeam,
@@ -549,7 +549,7 @@ public class HomeController : Controller
                 if (record is null) return NotFound();
                 return View("FormDetails", new FormRecordDetailsViewModel
                 {
-                    Id = record.Id, Type = "Employee", Title = "Employee Workday Record", OwnerName = record.EmployeeName,
+                    Id = record.Id, Type = "Employee", Title = "Time and Motion Study - Employee Forms", OwnerName = record.EmployeeName,
                     Department = record.Department, Position = record.Position, StudyDate = record.StudyDate,
                     CreatedAt = record.CreatedAt,
                     EmployeeForm = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
@@ -565,7 +565,9 @@ public class HomeController : Controller
                 {
                     return View("FormDetails", new FormRecordDetailsViewModel
                     {
-                        Id = record.Id, Type = "Supervisor", Title = "Manager/Supervisor Validation Record", OwnerName = record.SupervisorName,
+                        Id = record.Id, Type = "Supervisor", Title = User.FindFirstValue("account_type") == "Manager"
+                            ? "Time and Motion Study - Manager Validation Form"
+                            : "Time and Motion Study - Supervisor Validation Form", OwnerName = record.SupervisorName,
                         Department = record.Department, Position = record.Position, StudyDate = record.StudyDate,
                         CreatedAt = record.CreatedAt,
                         SupervisorForm = record.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
@@ -584,7 +586,7 @@ public class HomeController : Controller
                     {
                         return View("FormDetails", new FormRecordDetailsViewModel
                         {
-                            Id = employeeRecord.Id, Type = "Employee", Title = "Employee Workday Record", OwnerName = employeeRecord.EmployeeName,
+                            Id = employeeRecord.Id, Type = "Employee", Title = "Time and Motion Study - Employee Forms", OwnerName = employeeRecord.EmployeeName,
                             Department = employeeRecord.Department, Position = employeeRecord.Position, StudyDate = employeeRecord.StudyDate,
                             CreatedAt = employeeRecord.CreatedAt,
                             EmployeeForm = employeeRecord.FormData.ValueKind is JsonValueKind.Undefined or JsonValueKind.Null
@@ -933,7 +935,7 @@ public class HomeController : Controller
             </head>
             <body><main>
             <img class="brand" src="/images/m88_logo.png" alt="Madison88">
-            <h1>Time and Motion Study: Manager/Supervisor Form</h1>
+            <h1>Time and Motion Study - @(accountRole == "Manager" ? "Manager Validation Form" : "Supervisor Validation Form")</h1>
             <h2>A. Manager/Supervisor Information</h2>
             <div class="meta">
             """);

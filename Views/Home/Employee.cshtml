@@ -2,7 +2,7 @@
 @using SupervisorValidation.Models
 @{
     Layout = null;
-    ViewData["Title"] = "Employee One Working Day Research Form";
+    ViewData["Title"] = "Time and Motion Study - Employee Forms";
     var employeeDraft = ViewData["EmployeeDraft"] is JsonElement savedDraft
         ? savedDraft
         : JsonSerializer.SerializeToElement<object?>(null);
@@ -25,8 +25,8 @@
         <header class="page-header">
             <div class="header-topline">
                 <div>
-                    <p class="eyebrow">EMPLOYEE WORKDAY RECORD</p>
-                    <h1>Employee One Working Day Research Form</h1>
+                    <p class="eyebrow">TIME AND MOTION STUDY</p>
+                    <h1>Time and Motion Study - Employee Forms</h1>
                     <p class="lead">Complete the form below with the activities, time, volume, waiting, and tools used during a typical working day.</p>
                     </div>
                     <div class="employee-header-actions">

@@ -133,7 +133,7 @@
         const fields = get(formData, "fields") || {};
         const submissionData = [
             dateTime(get(record, "CreatedAt")),
-            "Employee Workday Record",
+            "Time and Motion Study - Employee Forms",
             get(record, "Email"),
             get(fields, "employeeName") || get(record, "EmployeeName"),
             get(fields, "departmentTeam") || get(record, "Department"),

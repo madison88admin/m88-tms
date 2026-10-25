@@ -3,7 +3,7 @@
 @using System.Text.Json
 @{
     Layout = null;
-    ViewData["Title"] = "Employee Forms PDF";
+    ViewData["Title"] = "Time and Motion Study - Employee Forms";
     var questions = new[]
     {
         "Which activity took the most time today? State the activity and approximate time.",
@@ -36,7 +36,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Employee Forms PDF | Madison88</title>
+    <title>Time and Motion Study - Employee Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
 <body>
@@ -44,7 +44,7 @@
         <header class="records-header">
             <div>
                 <p class="eyebrow">@Model.Department</p>
-                <h1>Employee Forms</h1>
+                <h1>Time and Motion Study - Employee Forms</h1>
                 <p>Search and order responses, then use Print to save the forms as PDF.</p>
             </div>
             <div class="records-header-actions">
