@@ -92,7 +92,7 @@ input[readonly] { background: #f1f5f8; }
 @media (max-width: 600px) { .employee-header-actions { flex-wrap: wrap; } }
 
 @media (prefers-color-scheme: dark) {
-    :root { --navy: #8fc5e8; --blue: #83c9f0; --ink: #e7edf3; --muted: #aebdca; --line: #344758; --soft: #202d38; --red: #ff9b91; }
+    :root { --navy: #8fc5e8; --blue: #83c9f0; --ink: #e7edf3; --muted: #c1ccd5; --line: #344758; --soft: #202d38; --red: #ff9b91; }
     body { background: #0f171e; }
     .page-header, .form-card, .form-footer { border-color: var(--line); background: #17222c; box-shadow: 0 8px 26px rgba(0, 0, 0, .3); }
     .notice-card { background: #1c2b37; }
@@ -104,8 +104,13 @@ input[readonly] { background: #f1f5f8; }
     .activity-table thead th { background: #253744; color: #d0e0eb; }
     .activity-table td { background: #17232d; }
     .activity-table tfoot th, .activity-table tfoot td { background: #202f3b; }
-    .button-secondary { border-color: #4d687b; background: #203746; color: #bce1f7; }
+    .button-primary { background: #1c587f; color: #fff; }
+    .button-primary:hover { background: #246b98; }
+    .button-secondary { border-color: #7892a4; background: #263f4f; color: #fff; }
     .button-secondary:hover, .button-quiet:hover { background: #29485a; }
+    .records-nav-link.button-my-forms { border-color: #17658c; background: #17658c; color: #fff; }
+    .records-nav-link.button-my-forms:hover { border-color: #104d6c; background: #104d6c; color: #fff; }
+    .section-number, .section-title > span, .question-number { border-color: #17658c; background: #17658c; color: #fff; }
     .remove-activity { border-color: #754743; background: #382624; color: #ffaaa2; }
     .invalid-field { background: #382624 !important; }
     a { color: #aeb8ff; }
@@ -113,5 +118,5 @@ input[readonly] { background: #f1f5f8; }
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline-color: rgba(174, 184, 255, .65); }
     tr th, tr td { border-color: #344758; }
     tr th { background-color: #253744; }
-    button:disabled, input:disabled, select:disabled, textarea:disabled { color: #8998a5; }
+    button:disabled, input:disabled, select:disabled, textarea:disabled { color: #c1ccd5; }
 }

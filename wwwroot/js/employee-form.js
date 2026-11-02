@@ -392,13 +392,24 @@
         recalculate(row);
         scheduleDraft();
     });
-    rows.addEventListener("click", event => {
+    rows.addEventListener("click", async event => {
         const remove = event.target.closest(".remove-activity");
         if (!remove) return;
         if (allRows().length <= 1) {
             activityMessage.textContent = "At least one activity row is required.";
             return;
         }
+        let confirmed;
+        try {
+            confirmed = await window.confirmAction({
+                title: "Remove activity row",
+                message: "Are you sure you want to remove this activity row?"
+            });
+        } catch (error) {
+            activityMessage.textContent = error.message;
+            return;
+        }
+        if (!confirmed) return;
         remove.closest("tr").remove();
         allRows().forEach((row, index) => row.querySelectorAll("[name]").forEach(field => {
             field.name = field.name.replace(/activities\[\d+\]/, `activities[${index}]`);
@@ -438,8 +449,11 @@
             scheduleDraft();
         }
     });
+    let isConfirmingSubmission = false;
+    let isSubmitting = false;
     form.addEventListener("submit", async event => {
         event.preventDefault();
+        if (isConfirmingSubmission || isSubmitting) return;
         const submitMode = event.submitter?.value || "submit";
         if (submitMode === "save" && !form.dataset.submissionId) {
             message.textContent = "This form is not linked to a saved record. Return to My Forms and open it again to edit.";
@@ -450,12 +464,35 @@
             return;
         }
         if (!validateForm()) return;
-        clearTimeout(draftTimer);
+        const isEdit = submitMode === "save" || Boolean(form.dataset.submissionId);
+        isConfirmingSubmission = true;
+        let confirmed;
         try {
-            const isEdit = submitMode === "save" || Boolean(form.dataset.submissionId);
+            confirmed = await window.confirmAction({
+                title: submitMode === "save" || isEdit ? "Confirm update" : "Confirm submission",
+                message: submitMode === "save"
+                    ? "Are you sure you want to save your changes to this form?"
+                    : isEdit
+                        ? "Are you sure you want to update and submit this form?"
+                        : "Are you sure you want to submit this form?"
+            });
+        } catch (error) {
+            message.textContent = error.message;
+            return;
+        } finally {
+            isConfirmingSubmission = false;
+        }
+        if (!confirmed) {
+            if (event.submitter) window.buttonFeedback?.stop(event.submitter);
+            return;
+        }
+        clearTimeout(draftTimer);
+        isSubmitting = true;
+        try {
             await saveCompletedRecord(!isEdit);
             window.location.assign(form.dataset.listUrl);
         } catch (error) {
+            isSubmitting = false;
             message.textContent = error.message;
         }
     });

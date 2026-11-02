@@ -72,7 +72,7 @@
             <div class="hero-side">
                 <partial name="_M88Logo" />
                 <nav class="hero-nav-links" aria-label="Form navigation">
-                    <a class="records-nav-link" asp-route="MyFormsPage">My Forms</a>
+                    <a class="records-nav-link button-my-forms" asp-route="MyFormsPage">My Forms</a>
                     <a class="records-nav-link" asp-route="EmployeeFormsPage">Employee Forms</a>
                 </nav>
             </div>
@@ -103,7 +103,7 @@
                         <span class="section-number">A</span>
                         <div>
                             <p class="eyebrow">REVIEW OWNER</p>
-                            <h2 id="supervisor-heading">Manager/Supervisor Information</h2>
+                            <h2 id="supervisor-heading">@(isManager ? "Manager Information" : "Supervisor Information")</h2>
                         </div>
                     </div>
                     <div class="field-grid">
@@ -341,7 +341,7 @@
 
         <section class="panel section-panel" aria-labelledby="questions-heading">
             <div class="section-heading">
-                <span class="section-number">C</span>
+                <span class="section-number section-c-number">C</span>
                 <div>
                     <p class="eyebrow">OBSERVATIONS</p>
                     <h2 id="questions-heading">Neutral validation questions</h2>
@@ -351,7 +351,7 @@
                 @for (var i = 0; i < ValidationFormViewModel.Questions.Length; i++)
                 {
                     <div class="question-item">
-                        <div class="question-number">@(i + 1)</div>
+                        <div class="question-number section-c-number">@(i + 1)</div>
                         <div class="question-content">
                             <label asp-for="Answers[i].Response">@ValidationFormViewModel.Questions[i] <span
                                 class="required">*</span></label>
@@ -385,6 +385,7 @@
         </main>
         <script id="department-roles"
                 type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
+        <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
         <script src="~/js/validation-form.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>
     </body>

@@ -658,7 +658,7 @@ public class HomeController : Controller
                 ? await _submissions.DeleteEmployeeSubmissionAsync(userId, id, accessToken, cancellationToken)
                 : IsSupervisorAccount() && await _submissions.DeleteSupervisorSubmissionAsync(userId, id, accessToken, cancellationToken);
             if (!deleted) return NotFound();
-            TempData["FormNotice"] = "Your form was deleted.";
+            TempData["FormNotice"] = "Your form was deleted successfully.";
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {

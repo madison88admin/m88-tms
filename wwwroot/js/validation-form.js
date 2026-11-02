@@ -232,13 +232,24 @@
         rows.lastElementChild.querySelector(".core-task").focus();
     });
 
-    rows.addEventListener("click", event => {
+    rows.addEventListener("click", async event => {
         const button = event.target.closest(".remove-row");
         if (!button) return;
         if (rows.querySelectorAll(".task-row").length <= 1) {
             button.setAttribute("aria-label", "At least one task row is required");
             return;
         }
+        let confirmed;
+        try {
+            confirmed = await window.confirmAction({
+                title: "Remove task row",
+                message: "Are you sure you want to remove this task row?"
+            });
+        } catch (error) {
+            showSaveMessage(error.message);
+            return;
+        }
+        if (!confirmed) return;
         button.closest(".task-row").remove();
         renumberRows();
         updateTotals();
@@ -332,7 +343,16 @@
     form.addEventListener("input", updateInvalidFieldStyles);
     form.addEventListener("change", updateInvalidFieldStyles);
 
+    let confirmationPending = false;
+    let confirmationApproved = false;
+    let submissionInProgress = false;
     form.addEventListener("submit", event => {
+        if (submissionInProgress) {
+            event.preventDefault();
+            return;
+        }
+        const wasConfirmationApproved = confirmationApproved;
+        confirmationApproved = false;
         highlightInvalidFields = true;
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);
         if (form.querySelector(".core-task:disabled")) {
@@ -342,11 +362,44 @@
         }
         rows.querySelectorAll('input[type="number"][name$="Percentage"]').forEach(field => validatePercentageInput(field, true));
         updateInvalidFieldStyles();
-        if (form.checkValidity()) return;
+        if (!form.checkValidity()) {
+            event.preventDefault();
+            const summary = form.querySelector(".validation-summary");
+            showSaveMessage("Please fill all fields");
+            summary.focus();
+            return;
+        }
+        if (wasConfirmationApproved) {
+            submissionInProgress = true;
+            return;
+        }
+
         event.preventDefault();
-        const summary = form.querySelector(".validation-summary");
-        showSaveMessage("Please fill all fields");
-        summary.focus();
+        if (confirmationPending) return;
+        confirmationPending = true;
+        const submitter = event.submitter;
+        const saveMode = submitter?.value || "submit";
+        const isEdit = Boolean(form.querySelector('input[name="SubmissionId"]')?.value);
+        window.confirmAction({
+            title: saveMode === "save" || isEdit ? "Confirm update" : "Confirm submission",
+            message: saveMode === "save"
+                ? "Are you sure you want to save your changes to this form?"
+                : isEdit
+                    ? "Are you sure you want to update and submit this form?"
+                    : "Are you sure you want to submit this form?"
+        }).then(confirmed => {
+            confirmationPending = false;
+            if (!confirmed) {
+                if (submitter) window.buttonFeedback?.stop(submitter);
+                return;
+            }
+            confirmationApproved = true;
+            if (submitter) form.requestSubmit(submitter);
+            else form.requestSubmit();
+        }).catch(error => {
+            confirmationPending = false;
+            showSaveMessage(error.message);
+        });
     });
 
     const token = form.querySelector('input[name="__RequestVerificationToken"]')?.value;
@@ -401,6 +454,7 @@
         if (event.target.closest(".remove-row")) scheduleDraft();
     });
     form.addEventListener("submit", event => {
+        if (confirmationPending) return;
         if (!form.checkValidity()) return;
         clearTimeout(draftTimeout);
         for (const row of rows.querySelectorAll(".task-row")) syncTimeRange(row);

@@ -995,7 +995,7 @@ body.auth-landing {
         --navy-deep: #b0dcf4;
         --blue: #83c9f0;
         --ink: #e7edf3;
-        --muted: #aebdca;
+        --muted: #c1ccd5;
         --line: #344758;
         --soft: #202d38;
         --surface: #17222c;
@@ -1025,6 +1025,7 @@ body.auth-landing {
     .notice strong { color: var(--ink); }
     .hero-side, .records-table-controls label { color: #b7c7d4; }
     .eyebrow { color: #9fc3da; }
+    .field label, .question-content label { color: #eef4f8; font-size: 14px; }
 
     input, select, textarea,
     .records-search input,
@@ -1054,12 +1055,18 @@ body.auth-landing {
     .records-table tfoot th, .records-table tfoot td { background: #202f3b; color: #d4e2eb; }
 
     .button-secondary,
-    .records-nav-link { border-color: #4d687b; background: #203746; color: #bce1f7; }
+    .records-nav-link { border-color: #7892a4; background: #263f4f; color: #fff; }
     .button-secondary:hover,
     .records-nav-link:hover { background: #29485a; }
-    .button-primary { background: #2d6b99; color: #fff; }
-    .button-primary:hover { background: #3f84b7; }
+    .button-primary { background: #1c587f; color: #fff; }
+    .button-primary:hover { background: #246b98; }
     .button-logout { background: #17658c; }
+    .records-nav-link.button-my-forms,
+    .button.button-secondary.button-my-forms { border-color: #17658c; background: #17658c; color: #fff; }
+    .records-nav-link.button-my-forms:hover,
+    .button.button-secondary.button-my-forms:hover { border-color: #104d6c; background: #104d6c; color: #fff; }
+    .section-number,
+    .question-number { border-color: #17658c; background: #17658c; color: #fff; }
     .remove-row, .remove-activity { border-color: #754743; background: #382624; color: #ffaaa2; }
     .remove-row:hover, .remove-activity:hover { background: #4b2c2a; }
 
@@ -1083,7 +1090,7 @@ body.auth-landing {
     button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible { outline-color: rgba(174, 184, 255, .65); }
     tr th, tr td { border-color: #344758; }
     tr th { background-color: #253744; }
-    button:disabled, input:disabled, select:disabled, textarea:disabled { color: #8998a5; }
+    button:disabled, input:disabled, select:disabled, textarea:disabled { color: #c1ccd5; }
 
     .auth-landing { --auth-ink: #edf3f7; --auth-muted: #b4c2cc; --auth-line: #3b4b56; --auth-paper: #17222c; --auth-bg: #10181f; --auth-accent: #8fc5e8; }
     .auth-landing .auth-form-card { border-color: var(--auth-line); background: var(--auth-paper); box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }
@@ -1097,10 +1104,33 @@ body.auth-landing {
     .auth-landing .auth-fields label { color: #d2dde4; }
     .auth-landing .auth-fields input { border-color: #4a5d6d; background: #111b23; color: var(--auth-ink); }
     .auth-landing .auth-status { border-color: var(--auth-line); background: #22303a; color: #d2dde4; }
-    .auth-landing .auth-code-button { border-color: #4d687b; background: #203746; color: #bce1f7; }
+    .auth-landing .auth-code-button { border-color: #7892a4; background: #263f4f; color: #fff; }
     .auth-landing .auth-code-button:hover:not(:disabled) { background: #29485a; }
-    .auth-landing .auth-code-button:disabled, .auth-landing .auth-action:disabled { background: #26343e; color: #8998a5; }
-    .auth-landing .auth-action { border-color: #5e9bc0; background: #2d6b99; }
-    .auth-landing .auth-action:hover { border-color: #83bfe0; background: #3f84b7; }
+    .auth-landing .auth-code-button:disabled, .auth-landing .auth-action:disabled { background: #26343e; color: #c1ccd5; }
+    .auth-landing .auth-action { border-color: #7892a4; background: #1c587f; }
+    .auth-landing .auth-action:hover { border-color: #a9c2d2; background: #246b98; }
     .auth-landing .auth-switch a, .auth-landing .auth-alternative a { color: #bde2f7; }
+}
+
+.confirmation-dialog {
+    width: min(440px, calc(100% - 32px));
+    max-width: none;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 24px 80px rgba(15, 35, 52, .28);
+}
+.confirmation-dialog::backdrop { background: rgba(15, 29, 42, .48); backdrop-filter: blur(2px); }
+.confirmation-dialog-content { padding: 25px; }
+.confirmation-dialog-title { margin: 0; color: var(--navy); font: 600 21px/1.25 Georgia, "Times New Roman", serif; }
+.confirmation-dialog-message { margin: 12px 0 0; color: var(--ink); line-height: 1.6; }
+.confirmation-dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 24px; }
+.confirmation-dialog-cancel, .confirmation-dialog-confirm { min-width: 88px; }
+
+@media (max-width: 480px) {
+    .confirmation-dialog-content { padding: 21px; }
+    .confirmation-dialog-actions { flex-direction: column-reverse; }
+    .confirmation-dialog-actions .button { width: 100%; }
 }

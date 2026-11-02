@@ -5,12 +5,14 @@
 }
 <!doctype html>
 <html lang="en">
+
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Time and Motion Study - Employee Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
 </head>
+
 <body>
     <main class="records-page">
         <header class="records-header">
@@ -22,7 +24,7 @@
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
                 <nav class="records-nav" aria-label="Form actions">
-                    <a class="button button-secondary" asp-route="MyFormsPage">My Forms</a>
+                    <a class="button button-secondary button-my-forms" asp-route="MyFormsPage">My Forms</a>
                 </nav>
             </div>
         </header>
@@ -35,62 +37,72 @@
             <div class="employee-workbook-heading">
                 <div>
                     <h2>Department Employee Responses</h2>
-                    <p class="employee-workbook-description">Browse all submissions or select an employee sheet to view their response history.</p>
-                </div>
-                <span class="employee-response-count">@Model.Records.Count response@(Model.Records.Count == 1 ? "" : "s")</span>
-            </div>
-            @if (Model.Records.Count == 0 && ViewData["EmployeeFormsError"] is null)
-            {
-                <p class="records-empty">No employee responses have been submitted for this department yet.</p>
-            }
-            @if (Model.Records.Count > 0)
-            {
-                <div class="records-table-controls">
-                    <div class="records-search">
-                        <label for="employeeFormsSearch">Search responses</label>
-                        <input id="employeeFormsSearch" type="search" placeholder="Search employees, tasks, or answers" autocomplete="off" />
+                    <p class="employee-workbook-description">Browse all submissions or select an employee sheet to view
+                        their response history.</p>
                     </div>
-                    <div class="records-order">
-                        <label for="employeeFormsOrderColumn">Sort by</label>
-                        <select id="employeeFormsOrderColumn" aria-label="Sort by column"></select>
-                        <select id="employeeFormsOrderDirection" aria-label="Sort direction">
-                            <option value="asc">Ascending</option>
-                            <option value="desc" selected>Descending</option>
-                        </select>
+                    <span class="employee-response-count">@Model.Records.Count response@(Model.Records.Count == 1 ? "" :
+                                 "s")</span>
                     </div>
-                </div>
-                <div class="records-table-wrap records-spreadsheet-wrap" id="employeeResponsesPanel" role="tabpanel" aria-labelledby="employeeSheetAll" tabindex="0">
-                    <table class="records-table records-spreadsheet" id="employeeFormsTable">
-                        <thead></thead>
-                        <tbody></tbody>
-                    </table>
-                </div>
-                <p id="employeeSearchEmpty" class="records-empty employee-search-empty" hidden>No responses match this search in the selected sheet.</p>
-                <nav class="employee-workbook-tabs" aria-label="Response workbook sheets" role="tablist">
-                    <button class="employee-workbook-tab is-active" type="button" role="tab" aria-selected="true"
-                            data-sheet-user-id="" id="employeeSheetAll" aria-controls="employeeResponsesPanel" tabindex="0">All Responses</button>
-                    @foreach (var sheet in Model.EmployeeSheets)
+                    @if (Model.Records.Count == 0 && ViewData["EmployeeFormsError"] is null)
                     {
-                        <button class="employee-workbook-tab" type="button" role="tab" aria-selected="false" tabindex="-1"
-                                data-sheet-user-id="@sheet.UserId" title="@sheet.EmployeeName" aria-controls="employeeResponsesPanel"
-                                id="employeeSheet_@sheet.UserId">@sheet.SheetName</button>
+                        <p class="records-empty">No employee responses have been submitted for this department yet.</p>
                     }
-                </nav>
-                <p id="employeeSheetDescription" class="employee-sheet-description" data-department="@Model.Department" aria-live="polite">Showing all responses for @Model.Department.</p>
-            }
-            <div class="records-export-actions">
-                @if (Model.Records.Count > 0)
-                {
-                    <a class="button button-secondary" asp-route="EmployeeFormsPdfPage">View As PDF</a>
-                    <a class="button button-secondary" asp-route="EmployeeFormsExcelPage">Download Excel Workbook</a>
-                    <button class="button button-secondary" id="exportDepartmentCsv" type="button">Save As CSV</button>
-                }
-                <a class="button button-secondary" asp-route="@(User.HasClaim("account_type", "Manager") ? "ManagerFormPage" : "SupervisorFormPage")">Back</a>
-            </div>
-        </section>
-    </main>
-    <script id="employeeFormsData" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Records))</script>
-    <script id="employeeQuestionLabels" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(SupervisorValidation.Models.EmployeeFormDataViewModel.Questions))</script>
-    <script src="~/js/employee-forms.js" asp-append-version="true"></script>
-</body>
-</html>
+                    @if (Model.Records.Count > 0)
+                    {
+                        <div class="records-table-controls">
+                            <div class="records-search">
+                                <label for="employeeFormsSearch">Search responses</label>
+                                <input id="employeeFormsSearch" type="search" placeholder="Search employees, tasks, or answers"
+                                       autocomplete="off" />
+                            </div>
+                            <div class="records-order">
+                                <label for="employeeFormsOrderColumn">Sort by</label>
+                                <select id="employeeFormsOrderColumn" aria-label="Sort by column"></select>
+                                <select id="employeeFormsOrderDirection" aria-label="Sort direction">
+                                    <option value="asc">Ascending</option>
+                                    <option value="desc" selected>Descending</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="records-table-wrap records-spreadsheet-wrap" id="employeeResponsesPanel" role="tabpanel"
+                             aria-labelledby="employeeSheetAll" tabindex="0">
+                            <table class="records-table records-spreadsheet" id="employeeFormsTable">
+                                <thead></thead>
+                                <tbody></tbody>
+                            </table>
+                        </div>
+                        <p id="employeeSearchEmpty" class="records-empty employee-search-empty" hidden>No responses match this
+                            search in the selected sheet.</p>
+                            <nav class="employee-workbook-tabs" aria-label="Response workbook sheets" role="tablist">
+                                <button class="employee-workbook-tab is-active" type="button" role="tab" aria-selected="true"
+                                        data-sheet-user-id="" id="employeeSheetAll" aria-controls="employeeResponsesPanel" tabindex="0">All
+                                    Responses</button>
+                                    @foreach (var sheet in Model.EmployeeSheets)
+                                    {
+                                        <button class="employee-workbook-tab" type="button" role="tab" aria-selected="false" tabindex="-1"
+                                                data-sheet-user-id="@sheet.UserId" title="@sheet.EmployeeName"
+                                                aria-controls="employeeResponsesPanel" id="employeeSheet_@sheet.UserId">@sheet.SheetName</button>
+                                    }
+                                </nav>
+                                <p id="employeeSheetDescription" class="employee-sheet-description" data-department="@Model.Department"
+                                   aria-live="polite">Showing all responses for @Model.Department.</p>
+                            }
+                            <div class="records-export-actions">
+                                @if (Model.Records.Count > 0)
+                                {
+                                    <a class="button button-secondary" asp-route="EmployeeFormsPdfPage">View As PDF</a>
+                                    <button class="button button-secondary" id="exportDepartmentCsv" type="button">Save As CSV</button>
+                                }
+                                <a class="button button-secondary"
+                                   asp-route="@(User.HasClaim("account_type", "Manager") ? "ManagerFormPage" : "SupervisorFormPage")">Back</a>
+                            </div>
+                        </section>
+                    </main>
+                    <script id="employeeFormsData"
+                            type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Records))</script>
+                    <script id="employeeQuestionLabels"
+                            type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(SupervisorValidation.Models.EmployeeFormDataViewModel.Questions))</script>
+                    <script src="~/js/employee-forms.js" asp-append-version="true"></script>
+                </body>
+
+            </html>

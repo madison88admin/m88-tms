@@ -31,7 +31,7 @@
                     </div>
                     <div class="employee-header-actions">
                         <partial name="_M88Logo" />
-                        <a class="records-nav-link" asp-route="MyFormsPage">My Forms</a>
+                        <a class="records-nav-link button-my-forms" asp-route="MyFormsPage">My Forms</a>
                     </div>
                 </div>
                 <section class="notice-card">
@@ -194,6 +194,7 @@
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
                                             <script id="saved-employee-draft"
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeDraft))</script>
+                                            <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                                             <script src="~/js/employee-form.js" asp-append-version="true"></script>
                                             <script src="~/js/button-feedback.js" asp-append-version="true"></script>
                                         </body>
