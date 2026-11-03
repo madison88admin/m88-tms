@@ -2,17 +2,23 @@ using SupervisorValidation.Models;
 using SupervisorValidation.Services;
 using SupervisorValidation.Data;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
+using Microsoft.Extensions.Options;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
-
 
 var builder = WebApplication.CreateBuilder(args);
 builder.Services.Configure<EmailSettings>(
     builder.Configuration.GetSection("EmailSettings"));
 
-builder.Services.AddScoped<IEmailVerificationService,
-    EmailVerificationService>();
-
+builder.Services.AddScoped<IEmailVerificationService>(sp =>
+{
+    var config = sp.GetRequiredService<IConfiguration>();
+    var cache = sp.GetRequiredService<IMemoryCache>();
+    var emailOptions = sp.GetRequiredService<IOptions<EmailSettings>>();
+    var otpOptions = sp.GetRequiredService<IOptions<OtpOptions>>();
+    return new EmailVerificationService(cache, emailOptions, otpOptions, config);
+});
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(
@@ -130,8 +136,7 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser().RequireAssertion(context =>
             context.User.HasClaim("account_type", "Supervisor") || context.User.HasClaim("account_type", "Manager")));
     options.AddPolicy("EmployeeFormsAccess", policy =>
-        policy.RequireAuthenticatedUser().RequireAssertion(context =>
-            EmployeeFormsAuthorization.CanAccess(context.User)));
+        policy.RequireAuthenticatedUser().RequireAssertion(context => EmployeeFormsAuthorization.CanAccess(context.User)));
     options.AddPolicy("EmployeeOnly", policy =>
         policy.RequireAuthenticatedUser().RequireClaim("account_type", "Employee"));
 });
@@ -160,5 +165,4 @@ app.MapControllerRoute(
     pattern: "{controller=Auth}/{action=Landing}/{id?}")
     .WithStaticAssets();
 
-
-app.Run();
+app.Run();

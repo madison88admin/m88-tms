@@ -17,7 +17,35 @@ public sealed class EmailVerificationService(
     private readonly EmailSettings _email = emailOptions.Value;
     private readonly OtpOptions _otp = otpOptions.Value;
 
+    // Supabase SMTP settings (overrides app settings if configured)
+    private readonly string? _supabaseSmptHost;
+    private readonly int? _supabaseSmptPort;
+    private readonly string? _supabaseSmptEmail;
+    private readonly string? _supabaseSmptPassword;
+
     private static readonly object CacheLock = new();
+
+    public EmailVerificationService(
+        IMemoryCache cache,
+        IOptions<EmailSettings> emailOptions,
+        IOptions<OtpOptions> otpOptions,
+        IConfiguration configuration)
+        : this(cache, emailOptions, otpOptions)
+    {
+        // Try to load Supabase SMTP settings first; fall back to appsettings.json
+        _supabaseSmptHost = configuration["Supabase:SmtpHost"]
+            ?? configuration["EmailSettings:Host"];
+
+        _supabaseSmptPort = !string.IsNullOrWhiteSpace(configuration["Supabase:SmtpHost"])
+            ? int.TryParse(configuration["Supabase:SmtpPort"], out var port) ? port : (int?)null
+            : null;
+
+        _supabaseSmptEmail = configuration["Supabase:SmtpEmail"]
+            ?? configuration["EmailSettings:Email"];
+
+        _supabaseSmptPassword = configuration["Supabase:SmtpPassword"]
+            ?? configuration["EmailSettings:Password"];
+    }
 
     public async Task SendCodeAsync(
         string email,
@@ -38,7 +66,6 @@ public sealed class EmailVerificationService(
         string purpose,
         CancellationToken cancellationToken)
     {
-        EnsureSmtpConfigured();
         EnsureOtpConfigured();
 
         var normalizedEmail = email.Trim().ToLowerInvariant();
@@ -62,12 +89,24 @@ public sealed class EmailVerificationService(
             .GetInt32(0, 1_000_000)
             .ToString("D6");
 
+        string subject, body;
+        if (purpose == "password-recovery")
+        {
+            subject = "Madison88 Password Reset Code";
+            body = $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.";
+        }
+        else
+        {
+            subject = "Madison 88 Verification Code";
+            body = $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.";
+        }
+
         try
         {
             await SendMessageAsync(
                 normalizedEmail,
-                purpose == "password-recovery" ? "Madison88 Password Reset Code" : "Madison 88 Verification Code",
-                $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.",
+                subject,
+                body,
                 cancellationToken);
         }
         catch
@@ -237,26 +276,35 @@ public sealed class EmailVerificationService(
         cache.Remove(emailTicketKey);
     }
 
-    private static string GetCodeKey(string purpose, string normalizedEmail) => $"otp-code:{purpose}:{normalizedEmail}";
-    private static string GetTicketKey(string ticket) => $"password-reset-ticket:{ticket}";
-    private static string GetEmailTicketKey(string normalizedEmail) => $"password-reset-email-ticket:{normalizedEmail}";
+    private string GetCodeKey(string purpose, string normalizedEmail) => $"otp-code:{purpose}:{normalizedEmail}";
+    private string GetTicketKey(string ticket) => $"password-reset-ticket:{ticket}";
+    private string GetEmailTicketKey(string normalizedEmail) => $"password-reset-email-ticket:{normalizedEmail}";
 
     private static bool IsValidTicketFormat(string? ticket) =>
-        ticket is { Length: 43 } && ticket.All(character =>
-            char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
+        ticket is { Length: 43 } && ticket.All(character => char.IsAsciiLetterOrDigit(character) || character is '-' or '_');
 
     private void EnsureOtpConfigured()
     {
-        if (Encoding.UTF8.GetByteCount(_otp.SigningKey ?? string.Empty) < 32)
+        // Use Supabase SMTP if configured; otherwise require app settings
+        bool hasSupabaseSmtp = !string.IsNullOrWhiteSpace(_supabaseSmptHost) && !string.IsNullOrWhiteSpace(_supabaseSmptEmail);
+        bool hasAppSmtp = !string.IsNullOrWhiteSpace(_email.Email) && !string.IsNullOrWhiteSpace(_email.Password);
+
+        if (!hasSupabaseSmtp && !hasAppSmtp)
+            throw new InvalidOperationException(
+                "Neither Supabase SMTP nor EmailSettings are configured. Configure one of them in environment variables or User Secrets.");
+
+        if (!hasSupabaseSmtp && _otp.SigningKey is { Length: < 32 })
             throw new InvalidOperationException("Otp:SigningKey must contain at least 32 bytes; configure it in User Secrets or environment variables.");
+
         if (_otp.CodeLifetimeMinutes is < 5 or > 10)
             throw new InvalidOperationException("Otp:CodeLifetimeMinutes must be between 5 and 10.");
+
         if (_otp.MaximumAttempts is < 1 or > 10)
             throw new InvalidOperationException("Otp:MaximumAttempts must be between 1 and 10.");
+
         if (_otp.ResendCooldownSeconds is < 30 or > 3600)
             throw new InvalidOperationException("Otp:ResendCooldownSeconds must be between 30 and 3600.");
     }
-
 
     private async Task SendMessageAsync(
         string email,
@@ -264,23 +312,22 @@ public sealed class EmailVerificationService(
         string body,
         CancellationToken cancellationToken)
     {
-        using var smtp = new SmtpClient(
-            _email.Host,
-            _email.Port)
+        // Determine SMTP settings: Supabase takes priority
+        string smtpHost = !string.IsNullOrWhiteSpace(_supabaseSmptHost) ? _supabaseSmptHost : _email.Host;
+        int smtpPort = _supabaseSmptPort ?? _email.Port;
+        string smtpUser = !string.IsNullOrWhiteSpace(_supabaseSmptEmail) ? _supabaseSmptEmail : _email.Email;
+        string smtpPass = !string.IsNullOrWhiteSpace(_supabaseSmptPassword) ? _supabaseSmptPassword : _email.Password;
+
+        using var smtp = new SmtpClient(smtpHost, smtpPort)
         {
             EnableSsl = true,
             UseDefaultCredentials = false,
-            Credentials = new NetworkCredential(
-                _email.Email,
-                _email.Password)
+            Credentials = new NetworkCredential(smtpUser, smtpPass)
         };
 
         using var message = new MailMessage();
 
-        message.From = new MailAddress(
-            _email.Email,
-            "Madison 88");
-
+        message.From = new MailAddress(smtpUser, "Madison 88");
         message.To.Add(email);
         message.Subject = subject;
         message.Body = body;
@@ -298,18 +345,6 @@ public sealed class EmailVerificationService(
                 exception.StatusCode,
                 exception);
         }
-    }
-
-    private void EnsureSmtpConfigured()
-    {
-        if (string.IsNullOrWhiteSpace(_email.Email) || string.IsNullOrWhiteSpace(_email.Password))
-            throw new InvalidOperationException("EmailSettings:Email and EmailSettings:Password must be configured in User Secrets or environment variables.");
-
-        if (!MailAddress.TryCreate(_email.Email, out _))
-            throw new InvalidOperationException("EmailSettings:Email must be a valid sender email address.");
-
-        if (string.IsNullOrWhiteSpace(_email.Host) || _email.Port is < 1 or > 65535)
-            throw new InvalidOperationException("EmailSettings:Host and a valid EmailSettings:Port must be configured.");
     }
 
     private string HashCode(

@@ -29,8 +29,6 @@
                 <div asp-validation-summary="ModelOnly" class="auth-errors" role="alert"></div>
 
                 <form asp-route="RegistrationPage" method="post" data-registration-form
-                      data-confirm-title="Confirm account creation"
-                      data-confirm-message="Are you sure you want to create your account?"
                       data-send-code-url="@Url.RouteUrl("RegistrationCodeSend")"
                       data-check-email-url="@Url.RouteUrl("RegistrationEmailCheck")">
                     @Html.AntiForgeryToken()
