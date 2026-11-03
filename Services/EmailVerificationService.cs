@@ -92,12 +92,12 @@ public sealed class EmailVerificationService(
         string subject, body;
         if (purpose == "password-recovery")
         {
-            subject = "Madison88 Password Reset Code";
+            subject = "Madison88-TMS Password Reset Code";
             body = $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.";
         }
         else
         {
-            subject = "Madison 88 Verification Code";
+            subject = "Madison88-TMS Verification Code";
             body = $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.";
         }
 
@@ -327,7 +327,7 @@ public sealed class EmailVerificationService(
 
         using var message = new MailMessage();
 
-        message.From = new MailAddress(smtpUser, "Madison 88");
+        message.From = new MailAddress(smtpUser, "Madison88-TMS");
         message.To.Add(email);
         message.Subject = subject;
         message.Body = body;
