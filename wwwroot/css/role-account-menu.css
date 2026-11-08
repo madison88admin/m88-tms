@@ -1,0 +1,108 @@
+.role-account-menu {
+    position: fixed;
+    top: 50px;
+    right: 34px;
+    z-index: 1200;
+    flex: 0 0 auto;
+}
+
+.role-account-menu-toggle {
+    display: grid;
+    width: 40px;
+    height: 40px;
+    place-items: center;
+    border: 1px solid #cbd9e5;
+    border-radius: 8px;
+    background: #f2f6fa;
+    color: var(--navy);
+    cursor: pointer;
+}
+
+.role-account-menu-toggle:hover { background: #e7eff6; }
+
+.role-account-menu-icon {
+    display: grid;
+    width: 18px;
+    gap: 4px;
+}
+
+.role-account-menu-icon span {
+    display: block;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+}
+
+.role-account-menu-panel {
+    position: absolute;
+    top: calc(100% + 8px);
+    right: 0;
+    display: grid;
+    width: max-content;
+    min-width: 160px;
+    gap: 4px;
+    padding: 6px;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface, #fff);
+    box-shadow: 0 10px 28px rgba(21, 52, 78, .18);
+}
+
+.role-account-menu-panel[hidden] { display: none; }
+
+.role-account-menu-item {
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+    font: inherit;
+    text-align: left;
+}
+
+.role-account-menu-item:hover { background: var(--soft, #f4f7fa); }
+.role-account-menu-logout { color: #17658c; font-weight: 700; }
+
+html[data-theme="dark"] .role-account-menu-toggle {
+    border-color: #7892a4;
+    background: #263f4f;
+    color: #fff;
+}
+
+html[data-theme="dark"] .role-account-menu-toggle:hover,
+html[data-theme="dark"] .role-account-menu-item:hover { background: #29485a; }
+
+html[data-theme="dark"] .role-account-menu-logout { color: #83c9f0; }
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme]) .role-account-menu-panel {
+        border-color: #344758;
+        background: #17222c;
+        color: #e7edf3;
+    }
+
+    html:not([data-theme]) .role-account-menu-toggle {
+        border-color: #7892a4;
+        background: #263f4f;
+        color: #fff;
+    }
+
+    html:not([data-theme]) .role-account-menu-toggle:hover,
+    html:not([data-theme]) .role-account-menu-item:hover { background: #29485a; }
+
+    html:not([data-theme]) .role-account-menu-item { color: #e7edf3; }
+    html:not([data-theme]) .role-account-menu-logout { color: #83c9f0; }
+}
+
+@media (max-width: 600px) {
+    .role-account-menu {
+        top: 12px;
+        right: 12px;
+    }
+}
+
+@media print {
+    .role-account-menu { display: none; }
+}

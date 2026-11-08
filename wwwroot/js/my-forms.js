@@ -17,13 +17,15 @@
         const body = table.tBodies[0];
         const rows = [...body.rows];
         const filterAndSort = () => {
-            const query = search.value.trim().toLocaleLowerCase();
+            const query = search.value.trim();
             rows.sort((left, right) => {
                 const difference = new Date(left.dataset.savedDate).getTime() - new Date(right.dataset.savedDate).getTime();
                 return order.value === "asc" ? difference : -difference;
             });
             for (const row of rows) {
-                row.hidden = !row.textContent.toLocaleLowerCase().includes(query);
+                row.hidden = search.type === "date"
+                    ? Boolean(query) && row.dataset.studyDate !== query
+                    : !row.textContent.toLocaleLowerCase().includes(query.toLocaleLowerCase());
                 body.append(row);
             }
         };

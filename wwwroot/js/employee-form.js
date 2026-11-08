@@ -500,9 +500,10 @@
     logoutForm.addEventListener("submit", async event => {
         event.preventDefault();
         clearTimeout(draftTimer);
-        if (!(await saveDraft())) {
-            message.textContent = "Your draft could not be saved. Check your connection and try logging out again.";
-            return;
+        try {
+            if (form.dataset.draftUrl) await saveDraft();
+        } catch (error) {
+            console.error("Could not save the employee draft before logout.", error);
         }
         logoutForm.submit();
     });

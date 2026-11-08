@@ -11,9 +11,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Time and Motion Study - Employee Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
 </head>
 
 <body>
+    <partial name="_RoleAccountMenu" />
     <main class="records-page">
         <header class="records-header">
             <div>
@@ -102,7 +105,10 @@
                             type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model.Records))</script>
                     <script id="employeeQuestionLabels"
                             type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(SupervisorValidation.Models.EmployeeFormDataViewModel.Questions))</script>
+                    <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+                    <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                     <script src="~/js/employee-forms.js" asp-append-version="true"></script>
+                    <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
                 </body>
 
             </html>

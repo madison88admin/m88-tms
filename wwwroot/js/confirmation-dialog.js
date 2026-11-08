@@ -64,7 +64,7 @@
         return dialog;
     }
 
-    window.confirmAction = ({ title = "Confirm action", message } = {}) => {
+    window.confirmAction = ({ title = "Confirm action", message, confirmFirst = false } = {}) => {
         if (!message) return Promise.reject(new Error("A confirmation message is required."));
         if (activeConfirmation) return Promise.resolve(false);
 
@@ -75,6 +75,11 @@
 
         dialog.querySelector("#confirmationDialogTitle").textContent = title;
         dialog.querySelector("#confirmationDialogMessage").textContent = message;
+        const actions = dialog.querySelector(".confirmation-dialog-actions");
+        actions.classList.toggle("confirm-first", confirmFirst);
+        const cancel = actions.querySelector(".confirmation-dialog-cancel");
+        const confirm = actions.querySelector(".confirmation-dialog-confirm");
+        actions.replaceChildren(...(confirmFirst ? [confirm, cancel] : [cancel, confirm]));
 
         activeConfirmation = new Promise(resolve => {
             activeResolver = resolve;

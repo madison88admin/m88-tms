@@ -17,10 +17,13 @@
     <meta name="theme-color" content="#153b5b" />
     <title>@ViewData["Title"] | Madison88</title>
     <link rel="stylesheet" href="~/css/employee-form.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
 </head>
 
 <body>
+    <partial name="_RoleAccountMenu" />
     <main class="employee-page">
         <header class="page-header">
             <div class="header-topline">
@@ -182,7 +185,6 @@
                                                             }
                                                             <button class="button button-primary" type="submit" name="saveMode" value="submit">Submit</button>
                                                             <button class="button button-secondary" type="button" id="exportEmployeePdf">Save As PDF</button>
-                                                            <button class="button button-logout" type="submit" form="logoutForm">Log out</button>
                                                         </div>
                                                         <p id="formMessage" class="form-message" role="alert" aria-live="polite"></p>
                                                     </footer>
@@ -196,6 +198,7 @@
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeDraft))</script>
                                             <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                                             <script src="~/js/employee-form.js" asp-append-version="true"></script>
+                                            <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
                                             <script src="~/js/button-feedback.js" asp-append-version="true"></script>
                                         </body>
 

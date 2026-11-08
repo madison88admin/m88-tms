@@ -13,10 +13,13 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>My Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
 </head>
 
 <body>
+    <partial name="_RoleAccountMenu" />
     <main class="records-page">
         <header class="records-header">
             <div>
@@ -63,8 +66,16 @@
                 {
                     <div class="records-table-controls">
                         <div class="records-search">
-                            <label for="formsSearch">Search forms</label>
-                            <input id="formsSearch" type="search" placeholder="Search by form, department, or position" autocomplete="off" />
+                            @if (accountType == "Employee")
+                            {
+                                <label for="formsSearch">Search by study date</label>
+                                <input id="formsSearch" type="date" aria-label="Search forms by study date" />
+                            }
+                            else
+                            {
+                                <label for="formsSearch">Search forms</label>
+                                <input id="formsSearch" type="search" placeholder="Search by form, department, or position" autocomplete="off" />
+                            }
                         </div>
                         <div class="records-order">
                             <label for="formsOrder">Order by</label>
@@ -89,7 +100,8 @@
                             <tbody>
                                 @foreach (var record in Model)
                                 {
-                                    <tr data-saved-date="@record.CreatedAt.ToUniversalTime().ToString("O")">
+                                    <tr data-saved-date="@record.CreatedAt.ToUniversalTime().ToString("O")"
+                                        data-study-date="@(record.StudyDate?.ToString("yyyy-MM-dd") ?? "")">
                                         <td>@record.Title</td>
                                         <td>@record.Department</td>
                                         <td>@record.Position</td>
@@ -116,11 +128,11 @@
                 <div class="records-export-actions">
                     @if (Model.Count > 0)
                     {
-                        <button class="button button-secondary" id="exportFormsExcel" type="button"
+                        <button class="button button-secondary" id="exportFormsCsv" type="button"
                                 data-export-url="@Url.RouteUrl("FormsExcelExport")"
                                 data-record-type="@accountType"
                                 data-form-kind="@(accountType == "Employee" ? "Employee" : "ManagerSupervisor")"
-                                data-account-email="@ViewData["AccountEmail"]">Save As Excel (.xlsx)</button>
+                                data-account-email="@ViewData["AccountEmail"]">Save As CSV</button>
                     }
                     @if (accountType == "Employee")
                     {
@@ -134,9 +146,11 @@
                 <p id="exportMessage" class="records-export-message" role="status" aria-live="polite"></p>
             </section>
         </main>
+        <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
         <script id="myFormsData" type="application/json">@Html.Raw(System.Text.Json.JsonSerializer.Serialize(Model))</script>
         <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
         <script src="~/js/my-forms.js" asp-append-version="true"></script>
+        <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>
     </body>
 

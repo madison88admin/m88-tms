@@ -38,8 +38,11 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Time and Motion Study - Employee Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
 </head>
 <body>
+    <partial name="_RoleAccountMenu" />
     <main class="records-page">
         <header class="records-header">
             <div>
@@ -144,6 +147,9 @@
             <a class="button button-secondary" asp-route="EmployeeFormsPage">Back</a>
         </div>
     </main>
+    <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+    <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
     <script src="~/js/employee-forms-pdf.js" asp-append-version="true"></script>
+    <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
 </body>
 </html>

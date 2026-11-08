@@ -55,10 +55,14 @@
     <meta name="theme-color" content="#153b5b" />
     <title>@ViewData["Title"]</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/employee-form.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/button-feedback.css" asp-append-version="true" />
 </head>
 
 <body>
+    <partial name="_RoleAccountMenu" />
     <main class="page-shell">
         <header class="hero panel">
             <div class="hero-mark" aria-hidden="true">@(isManager ? "MV" : "SV")</div>
@@ -372,8 +376,6 @@
                         <button class="button button-secondary" type="submit" name="saveMode" value="save" formtarget="_self">Save</button>
                     }
                     <button class="button button-primary" type="submit" name="saveMode" value="submit" formtarget="_self">Submit</button>
-                    <button class="button button-logout" id="logoutButton" type="submit" form="logoutForm">Log
-                        out</button>
                     </div>
                     <div asp-validation-summary="All"
                          class="validation-summary @(ViewData.ModelState.IsValid ? "" : "is-visible")" role="alert"
@@ -387,6 +389,7 @@
                 type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
         <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
         <script src="~/js/validation-form.js" asp-append-version="true"></script>
+        <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
         <script src="~/js/button-feedback.js" asp-append-version="true"></script>
     </body>
 

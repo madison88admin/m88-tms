@@ -56,8 +56,8 @@ button, input, select, textarea { font: inherit; }
 }
 
 .page-shell {
-    width: min(1440px, calc(100% - 56px));
-    margin: 36px auto 64px;
+    width: min(1280px, calc(100% - 48px));
+    margin: 38px auto 64px;
 }
 
 .panel {
@@ -75,7 +75,7 @@ button, input, select, textarea { font: inherit; }
     align-items: center;
     gap: 18px;
     margin-bottom: 18px;
-    padding: 30px 34px 22px;
+    padding: 26px 30px;
     border-top: 4px solid var(--navy);
 }
 
@@ -141,10 +141,10 @@ button, input, select, textarea { font: inherit; }
 .notice strong { color: var(--navy); }
 .notice-icon { display: grid; flex: 0 0 20px; width: 20px; height: 20px; place-items: center; border-radius: 50%; background: #e0ebf4; color: var(--navy); font: 700 12px Georgia, serif; }
 
-.section-panel { margin-bottom: 18px; padding: 26px 30px 28px; }
+.section-panel { margin-bottom: 18px; padding: 24px; }
 .section-heading { display: flex; align-items: center; gap: 13px; }
-.section-heading-spread { justify-content: space-between; margin-bottom: 21px; }
-.section-heading:not(.section-heading-spread) { margin-bottom: 21px; }
+.section-heading-spread { justify-content: space-between; margin-bottom: 16px; }
+.section-heading:not(.section-heading-spread) { margin-bottom: 16px; }
 .section-number { display: grid; flex: 0 0 38px; width: 38px; height: 38px; place-items: center; border: 1px solid #d9e5ef; border-radius: 11px; background: #f3f7fa; color: var(--blue); font-size: 12px; font-weight: 750; }
 h2 { font-size: 21px; }
 .section-caption { color: var(--muted); font-size: 12px; }
@@ -334,7 +334,7 @@ body.auth-landing { min-width: 0; }
 .auth-alternative { margin: 21px 0 0; padding-top: 17px; border-top: 1px solid #eeede9; color: var(--auth-muted); font-size: 11px; line-height: 1.65; text-align: center; }
 
 @media (max-width: 850px) {
-    .page-shell { width: min(100% - 28px, 700px); margin: 18px auto 36px; }
+    .page-shell { width: min(100% - 28px, 1280px); margin: 18px auto 36px; }
     .hero { grid-template-columns: 46px 1fr; gap: 13px; padding: 23px 21px 19px; }
     .hero-mark { width: 44px; height: 44px; }
     .hero-side { grid-column: 2; grid-row: 2; justify-self: end; margin-top: -8px; text-align: right; white-space: normal; }
@@ -344,7 +344,7 @@ body.auth-landing { min-width: 0; }
 }
 
 @media (max-width: 540px) {
-    .page-shell { width: calc(100% - 20px); margin-top: 10px; }
+    .page-shell { width: calc(100% - 20px); margin: 10px auto 24px; }
     .hero { grid-template-columns: 1fr; gap: 12px; padding: 20px 17px 16px; border-radius: 12px; }
     .hero-copy, .hero-side { grid-column: 1; grid-row: auto; }
     .hero-side { justify-self: start; margin-top: 0; text-align: left; }
@@ -1102,4 +1102,66 @@ body.auth-landing {
     .auth-landing .auth-action { border-color: #5e9bc0; background: #2d6b99; }
     .auth-landing .auth-action:hover { border-color: #83bfe0; background: #3f84b7; }
     .auth-landing .auth-switch a, .auth-landing .auth-alternative a { color: #bde2f7; }
+}
+
+.confirmation-dialog {
+    width: min(440px, calc(100% - 32px));
+    max-width: none;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: var(--surface);
+    color: var(--ink);
+    box-shadow: 0 24px 80px rgba(15, 35, 52, .28);
+}
+
+.confirmation-dialog::backdrop {
+    background: rgba(15, 29, 42, .48);
+    backdrop-filter: blur(2px);
+}
+
+.confirmation-dialog-content {
+    padding: 25px;
+}
+
+.confirmation-dialog-title {
+    margin: 0;
+    color: var(--navy);
+    font: 600 21px/1.25 Georgia, "Times New Roman", serif;
+}
+
+.confirmation-dialog-message {
+    margin: 12px 0 0;
+    color: var(--ink);
+    line-height: 1.6;
+}
+
+.confirmation-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 24px;
+}
+
+.confirmation-dialog-cancel,
+.confirmation-dialog-confirm {
+    min-width: 88px;
+}
+
+@media (max-width: 480px) {
+    .confirmation-dialog-content {
+        padding: 21px;
+    }
+
+    .confirmation-dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .confirmation-dialog-actions.confirm-first {
+        flex-direction: column;
+    }
+
+    .confirmation-dialog-actions .button {
+        width: 100%;
+    }
 }
