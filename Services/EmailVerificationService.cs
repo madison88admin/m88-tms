@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Mail;
+using System.Net.Mime;
 using System.Security.Cryptography;
 using System.Text;
 using Microsoft.Extensions.Caching.Memory;
@@ -23,15 +24,32 @@ public sealed class EmailVerificationService(
     private readonly string? _supabaseSmptEmail;
     private readonly string? _supabaseSmptPassword;
 
+    // Brevo SMTP settings (overrides app settings if configured)
+    private readonly string? _brevoSmptHost;
+    private readonly int? _brevoSmptPort;
+    private readonly string? _brevoSmptEmail;
+    private readonly string? _brevoSmptLogin;
+    private readonly string? _brevoSmptPassword;
+
+    // Which SMTP provider to send through.
+    // "Microsoft365" uses the EmailSettings mailbox; "Brevo" and "Supabase" use their own
+    // credentials. Empty means automatic: Brevo, then Supabase, then EmailSettings.
+    private readonly string _provider = string.Empty;
+
+    private readonly string? _contentRootPath;
+
     private static readonly object CacheLock = new();
 
     public EmailVerificationService(
         IMemoryCache cache,
         IOptions<EmailSettings> emailOptions,
         IOptions<OtpOptions> otpOptions,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        string? contentRootPath = null)
         : this(cache, emailOptions, otpOptions)
     {
+        _contentRootPath = contentRootPath;
+
         // Try to load Supabase SMTP settings first; fall back to appsettings.json
         _supabaseSmptHost = configuration["Supabase:SmtpHost"]
             ?? configuration["EmailSettings:Host"];
@@ -43,9 +61,29 @@ public sealed class EmailVerificationService(
         _supabaseSmptEmail = configuration["Supabase:SmtpEmail"]
             ?? configuration["EmailSettings:Email"];
 
-        _supabaseSmptPassword = configuration["Supabase:SmtpPassword"]
-            ?? configuration["EmailSettings:Password"];
+        _supabaseSmptPassword = configuration["Supabase:SmtpPassword"];
+
+        // Brevo SMTP settings: host/port have safe defaults, credentials come from configuration
+        _brevoSmptHost = configuration["Brevo:SmtpHost"] ?? "smtp-relay.brevo.com";
+
+        _brevoSmptPort = !string.IsNullOrWhiteSpace(configuration["Brevo:SmtpHost"])
+            ? int.TryParse(configuration["Brevo:SmtpPort"], out var brevoPort) ? brevoPort : (int?)null
+            : 587;
+
+        _brevoSmptEmail = configuration["Brevo:SmtpEmail"];
+
+        // Brevo authenticates with the SMTP login, which differs from the From address.
+        _brevoSmptLogin = configuration["Brevo:SmtpLogin"] ?? _brevoSmptEmail;
+
+        _brevoSmptPassword = configuration["Brevo:SmtpPassword"];
+
+        _provider = (configuration["Email:Provider"] ?? string.Empty).Trim();
     }
+
+    private bool UsesMicrosoft365 =>
+        _provider.Equals("Microsoft365", StringComparison.OrdinalIgnoreCase)
+        || _provider.Equals("Office365", StringComparison.OrdinalIgnoreCase)
+        || _provider.Equals("M365", StringComparison.OrdinalIgnoreCase);
 
     public async Task SendCodeAsync(
         string email,
@@ -89,24 +127,20 @@ public sealed class EmailVerificationService(
             .GetInt32(0, 1_000_000)
             .ToString("D6");
 
-        string subject, body;
-        if (purpose == "password-recovery")
-        {
-            subject = "Madison88-TMS Password Reset Code";
-            body = $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.";
-        }
-        else
-        {
-            subject = "Madison88-TMS Verification Code";
-            body = $"Your one-time code is {code}. It expires in {_otp.CodeLifetimeMinutes} minutes. If you did not request this code, you can ignore this email.";
-        }
+        var isPasswordReset = purpose == "password-recovery";
+        var subject = isPasswordReset
+            ? "Madison88 - Time & Motion Study Password Reset OTP"
+            : "Madison88 - Time & Motion Study OTP";
+        var htmlBody = BuildOtpEmailHtml(code, isPasswordReset);
+        var textBody = BuildOtpEmailText(code, isPasswordReset);
 
         try
         {
             await SendMessageAsync(
                 normalizedEmail,
                 subject,
-                body,
+                htmlBody,
+                textBody,
                 cancellationToken);
         }
         catch
@@ -285,13 +319,21 @@ public sealed class EmailVerificationService(
 
     private void EnsureOtpConfigured()
     {
-        // Use Supabase SMTP if configured; otherwise require app settings
+        bool hasBrevoSmtp = !string.IsNullOrWhiteSpace(_brevoSmptHost)
+            && !string.IsNullOrWhiteSpace(_brevoSmptEmail)
+            && !string.IsNullOrWhiteSpace(_brevoSmptLogin)
+            && !string.IsNullOrWhiteSpace(_brevoSmptPassword);
         bool hasSupabaseSmtp = !string.IsNullOrWhiteSpace(_supabaseSmptHost) && !string.IsNullOrWhiteSpace(_supabaseSmptEmail);
         bool hasAppSmtp = !string.IsNullOrWhiteSpace(_email.Email) && !string.IsNullOrWhiteSpace(_email.Password);
 
-        if (!hasSupabaseSmtp && !hasAppSmtp)
+        if (UsesMicrosoft365 && !hasAppSmtp)
             throw new InvalidOperationException(
-                "Neither Supabase SMTP nor EmailSettings are configured. Configure one of them in environment variables or User Secrets.");
+                "Email:Provider is Microsoft365, but EmailSettings:Email and EmailSettings:Password are not configured. " +
+                "Set the mailbox address and password in environment variables or User Secrets.");
+
+        if (!UsesMicrosoft365 && !hasBrevoSmtp && !hasSupabaseSmtp && !hasAppSmtp)
+            throw new InvalidOperationException(
+                "Neither Brevo SMTP nor Supabase SMTP nor EmailSettings are configured. Configure one of them in environment variables or User Secrets.");
 
         if (!hasSupabaseSmtp && _otp.SigningKey is { Length: < 32 })
             throw new InvalidOperationException("Otp:SigningKey must contain at least 32 bytes; configure it in User Secrets or environment variables.");
@@ -309,14 +351,39 @@ public sealed class EmailVerificationService(
     private async Task SendMessageAsync(
         string email,
         string subject,
-        string body,
+        string htmlBody,
+        string textBody,
         CancellationToken cancellationToken)
     {
-        // Determine SMTP settings: Supabase takes priority
-        string smtpHost = !string.IsNullOrWhiteSpace(_supabaseSmptHost) ? _supabaseSmptHost : _email.Host;
-        int smtpPort = _supabaseSmptPort ?? _email.Port;
-        string smtpUser = !string.IsNullOrWhiteSpace(_supabaseSmptEmail) ? _supabaseSmptEmail : _email.Email;
-        string smtpPass = !string.IsNullOrWhiteSpace(_supabaseSmptPassword) ? _supabaseSmptPassword : _email.Password;
+        // Microsoft 365 signs DKIM for the domain it hosts, so it is selected explicitly
+        // via Email:Provider. Otherwise Brevo takes priority, then Supabase, then EmailSettings.
+        string smtpHost, smtpUser, fromAddress, smtpPass;
+        int smtpPort;
+
+        if (UsesMicrosoft365)
+        {
+            smtpHost = _email.Host;
+            smtpPort = _email.Port;
+            smtpUser = _email.Email;
+            fromAddress = _email.Email;
+            smtpPass = _email.Password;
+        }
+        else
+        {
+            smtpHost = !string.IsNullOrWhiteSpace(_brevoSmptHost) ? _brevoSmptHost
+                : !string.IsNullOrWhiteSpace(_supabaseSmptHost) ? _supabaseSmptHost
+                : _email.Host;
+            smtpPort = _brevoSmptPort ?? _supabaseSmptPort ?? _email.Port;
+            smtpUser = !string.IsNullOrWhiteSpace(_brevoSmptLogin) ? _brevoSmptLogin
+                : !string.IsNullOrWhiteSpace(_supabaseSmptEmail) ? _supabaseSmptEmail
+                : _email.Email;
+            fromAddress = !string.IsNullOrWhiteSpace(_brevoSmptEmail) ? _brevoSmptEmail
+                : !string.IsNullOrWhiteSpace(_supabaseSmptEmail) ? _supabaseSmptEmail
+                : _email.Email;
+            smtpPass = !string.IsNullOrWhiteSpace(_brevoSmptPassword) ? _brevoSmptPassword
+                : !string.IsNullOrWhiteSpace(_supabaseSmptPassword) ? _supabaseSmptPassword
+                : _email.Password;
+        }
 
         using var smtp = new SmtpClient(smtpHost, smtpPort)
         {
@@ -327,10 +394,26 @@ public sealed class EmailVerificationService(
 
         using var message = new MailMessage();
 
-        message.From = new MailAddress(smtpUser, "Madison88-TMS");
+        message.From = new MailAddress(fromAddress, "Madison88 Time & Motion Study");
         message.To.Add(email);
         message.Subject = subject;
-        message.Body = body;
+        message.SubjectEncoding = Encoding.UTF8;
+        message.BodyEncoding = Encoding.UTF8;
+        message.Body = textBody;
+        message.IsBodyHtml = false;
+
+        var htmlView = AlternateView.CreateAlternateViewFromString(htmlBody, Encoding.UTF8, "text/html");
+        var logoPath = ResolveLogoPath();
+        if (logoPath is not null)
+        {
+            var logo = new LinkedResource(logoPath, "image/png")
+            {
+                ContentId = "madison88-logo",
+                TransferEncoding = TransferEncoding.Base64
+            };
+            htmlView.LinkedResources.Add(logo);
+        }
+        message.AlternateViews.Add(htmlView);
 
         cancellationToken.ThrowIfCancellationRequested();
 
@@ -345,6 +428,152 @@ public sealed class EmailVerificationService(
                 exception.StatusCode,
                 exception);
         }
+    }
+
+    private string? ResolveLogoPath()
+    {
+        var candidates = new List<string>();
+        if (!string.IsNullOrWhiteSpace(_contentRootPath))
+            candidates.Add(Path.Combine(_contentRootPath, "wwwroot", "images", "m88_logo.png"));
+        candidates.Add(Path.Combine(AppContext.BaseDirectory, "wwwroot", "images", "m88_logo.png"));
+        candidates.Add(Path.GetFullPath(Path.Combine(
+            AppContext.BaseDirectory, "..", "..", "..", "wwwroot", "images", "m88_logo.png")));
+
+        foreach (var candidate in candidates)
+        {
+            if (File.Exists(candidate))
+                return candidate;
+        }
+
+        return null;
+    }
+
+    private string BuildOtpEmailText(string code, bool isPasswordReset)
+    {
+        var heading = isPasswordReset ? "Password reset code" : "Email verification code";
+        var action = isPasswordReset
+            ? "reset your password"
+            : "complete your registration";
+
+        return $"""
+            Madison88 Time & Motion Study System
+            {heading}
+
+            Your one-time code is: {code}
+
+            Enter this code to {action}. The code is valid for {_otp.CodeLifetimeMinutes} minutes only and can be used once.
+
+            Security reminder: Never share this code with anyone. Madison88 staff will never ask you for it.
+            If you did not request this code, you can safely ignore this email.
+
+            This email was automatically generated by the Madison88 Time & Motion Study System. Please do not reply.
+            """;
+    }
+
+    private string BuildOtpEmailHtml(string code, bool isPasswordReset)
+    {
+        var heading = isPasswordReset ? "Reset your password" : "Verify your email address";
+        var intro = isPasswordReset
+            ? "We received a request to reset the password for your Madison88 Time &amp; Motion Study System account. Use the verification code below to continue."
+            : "Thank you for registering with the Madison88 Time &amp; Motion Study System. Use the verification code below to confirm your email address and complete your registration.";
+        var action = isPasswordReset ? "reset your password" : "complete your registration";
+        var preheader = isPasswordReset
+            ? $"Your password reset code is {code}. It is valid for {_otp.CodeLifetimeMinutes} minutes."
+            : $"Your verification code is {code}. It is valid for {_otp.CodeLifetimeMinutes} minutes.";
+        var year = DateTime.UtcNow.Year;
+
+        return $$"""
+            <!DOCTYPE html>
+            <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+            <head>
+            <meta charset="utf-8" />
+            <meta name="viewport" content="width=device-width, initial-scale=1" />
+            <meta http-equiv="X-UA-Compatible" content="IE=edge" />
+            <meta name="x-apple-disable-message-reformatting" />
+            <meta name="color-scheme" content="light only" />
+            <meta name="supported-color-schemes" content="light only" />
+            <title>Madison88 - Time &amp; Motion Study OTP</title>
+            <!--[if mso]>
+            <style type="text/css">
+            body, table, td, p, div, a { font-family: Arial, Helvetica, sans-serif !important; }
+            .otp-code { font-family: Arial, Helvetica, sans-serif !important; }
+            </style>
+            <![endif]-->
+            <style type="text/css">
+            body { margin: 0; padding: 0; width: 100% !important; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%; }
+            table { border-collapse: collapse; mso-table-lspace: 0pt; mso-table-rspace: 0pt; }
+            img { -ms-interpolation-mode: bicubic; border: 0; outline: none; text-decoration: none; }
+            a { color: #0b4f8a; }
+            @media only screen and (max-width: 620px) {
+              .wrap { padding: 16px 10px !important; }
+              .card-body { padding: 24px 20px 4px 20px !important; }
+              .card-foot { padding: 0 20px 24px 20px !important; }
+              .foot-cell { padding: 16px 20px !important; }
+              .logo { width: 150px !important; }
+              .otp-code { font-size: 32px !important; letter-spacing: 7px !important; }
+              .otp-cell { padding: 20px 12px 16px 12px !important; }
+              .heading { font-size: 20px !important; }
+            }
+            </style>
+            </head>
+            <body style="margin:0;padding:0;background-color:#eef2f7;">
+            <div style="display:none;font-size:1px;line-height:1px;max-height:0;max-width:0;opacity:0;overflow:hidden;mso-hide:all;">{{preheader}}</div>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#eef2f7;">
+            <tr>
+            <td class="wrap" align="center" style="padding:32px 16px;">
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;width:100%;background-color:#ffffff;border:1px solid #dfe6ef;border-radius:10px;overflow:hidden;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;">
+            <tr><td style="height:4px;background-color:#0b4f8a;font-size:0;line-height:0;">&nbsp;</td></tr>
+            <tr>
+            <td align="center" style="padding:28px 24px 6px 24px;">
+            <img src="cid:madison88-logo" alt="Madison88" class="logo" width="190" style="display:block;width:190px;max-width:100%;height:auto;border:0;" />
+            </td>
+            </tr>
+            <tr>
+            <td align="center" style="padding:0 24px 4px 24px;">
+            <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1.8px;text-transform:uppercase;color:#7a8b9e;font-weight:600;">Time &amp; Motion Study System</div>
+            </td>
+            </tr>
+            <tr>
+            <td class="card-body" style="padding:26px 32px 4px 32px;">
+            <h1 class="heading" style="margin:0 0 12px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:22px;line-height:1.3;color:#0d2438;font-weight:600;">{{heading}}</h1>
+            <p style="margin:0 0 22px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;line-height:1.6;color:#3d4e60;">{{intro}}</p>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color:#f1f7fd;border:1px solid #cfe3f7;border-radius:8px;">
+            <tr>
+            <td class="otp-cell" align="center" style="padding:22px 16px 18px 16px;">
+            <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:11px;line-height:1.4;letter-spacing:1.4px;text-transform:uppercase;color:#5c7a97;font-weight:600;padding-bottom:12px;">Your verification code</div>
+            <div class="otp-code" style="font-family:'Courier New',Consolas,monospace;font-size:38px;line-height:1.1;font-weight:700;letter-spacing:10px;color:#0b3d6b;">{{code}}</div>
+            <div style="font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.5;color:#5c7a97;padding-top:14px;">This code is valid for <strong style="color:#0b3d6b;">{{_otp.CodeLifetimeMinutes}} minutes</strong> only</div>
+            </td>
+            </tr>
+            </table>
+            <p style="margin:22px 0 0 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:14px;line-height:1.6;color:#3d4e60;">Enter this code in the Madison88 Time &amp; Motion Study System to {{action}}. The code can be used only once.</p>
+            <table role="presentation" border="0" cellpadding="0" cellspacing="0" width="100%" style="margin-top:20px;background-color:#fff8e6;border-left:4px solid #e0a32e;border-radius:6px;">
+            <tr>
+            <td style="padding:14px 16px;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#6b5423;">
+            <strong style="color:#8a5a00;">Security reminder:</strong> Never share this code with anyone. Madison88 staff will never ask you for it. If you did not request this code, you can safely ignore this email — no changes will be made to your account.
+            </td>
+            </tr>
+            </table>
+            </td>
+            </tr>
+            <tr>
+            <td class="card-foot" style="padding:0 32px 26px 32px;">
+            <p style="margin:20px 0 0 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#7a8b9e;">Didn't receive the code? Check your spam or junk folder, then request a new one.</p>
+            </td>
+            </tr>
+            <tr>
+            <td class="foot-cell" style="background-color:#f7f9fc;border-top:1px solid #e6ecf3;padding:18px 32px;">
+            <p style="margin:0 0 5px 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#8a97a6;">This email was automatically generated by the Madison88 Time &amp; Motion Study System. Please do not reply to this message.</p>
+            <p style="margin:0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:12px;line-height:1.5;color:#a3aeba;">&copy; {{year}} Madison88 Business Solutions Asia, Inc.</p>
+            </td>
+            </tr>
+            </table>
+            </td>
+            </tr>
+            </table>
+            </body>
+            </html>
+            """;
     }
 
     private string HashCode(

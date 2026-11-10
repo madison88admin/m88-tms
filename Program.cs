@@ -17,7 +17,8 @@ builder.Services.AddScoped<IEmailVerificationService>(sp =>
     var cache = sp.GetRequiredService<IMemoryCache>();
     var emailOptions = sp.GetRequiredService<IOptions<EmailSettings>>();
     var otpOptions = sp.GetRequiredService<IOptions<OtpOptions>>();
-    return new EmailVerificationService(cache, emailOptions, otpOptions, config);
+    var environment = sp.GetRequiredService<IHostEnvironment>();
+    return new EmailVerificationService(cache, emailOptions, otpOptions, config, environment.ContentRootPath);
 });
 
 builder.Services.AddDbContext<ApplicationDbContext>(options =>

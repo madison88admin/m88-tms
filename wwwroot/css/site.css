@@ -1089,6 +1089,7 @@ body.auth-landing {
     .auth-landing.auth-login .auth-form-card { border-color: #3b4b56; background: #17222c; box-shadow: 0 24px 70px rgba(5, 23, 38, .45); }
     .auth-landing.auth-login .auth-form-eyebrow { color: #6ea7ca; }
     .auth-landing.auth-login .auth-form-card h1 { color: #2d78a7; }
+    .auth-landing.auth-register .auth-form-card h1 { color: #fff; }
     .auth-landing.auth-login .auth-form-description,
     .auth-landing.auth-login .auth-switch { color: #9cafbd; }
     .auth-landing.auth-login .auth-forgot-password a,
