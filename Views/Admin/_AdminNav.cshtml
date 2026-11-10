@@ -1,0 +1,10 @@
+@{
+    var currentAction = ViewContext.RouteData.Values["action"] as string ?? string.Empty;
+}
+<nav class="admin-nav" aria-label="Administrator sections">
+    <a asp-route="AdminDashboardPage" aria-current="@(currentAction == "Dashboard" ? "page" : null)">Dashboard</a>
+    <a asp-route="AdminEmployeesPage" aria-current="@(currentAction == "Employees" ? "page" : null)">Employees</a>
+    <a asp-route="AdminDepartmentsPage" aria-current="@(currentAction == "Departments" ? "page" : null)">Department Reports</a>
+    <a asp-route="AdminAuditPage" aria-current="@(currentAction == "Audit" ? "page" : null)">Audit Log</a>
+</nav>
+<script src="~/js/admin-theme.js" asp-append-version="true"></script>

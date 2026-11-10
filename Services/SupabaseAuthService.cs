@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
@@ -47,6 +48,120 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         }
     }
 
+    public async Task<IReadOnlyList<SupabaseAccountRecord>> ListAccountsAsync(CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+        const int pageSize = 1000;
+        var accounts = new List<SupabaseAccountRecord>();
+
+        for (var page = 1; ; page++)
+        {
+            using var request = new HttpRequestMessage(
+                HttpMethod.Get,
+                new Uri(new Uri(_settings.Url.TrimEnd('/') + "/"), $"auth/v1/admin/users?page={page}&per_page={pageSize}"));
+            AddHeaders(request, _settings.ServiceRoleKey);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            using var json = await JsonDocument.ParseAsync(
+                await response.Content.ReadAsStreamAsync(cancellationToken),
+                cancellationToken: cancellationToken);
+            var users = json.RootElement.ValueKind == JsonValueKind.Array
+                ? json.RootElement
+                : json.RootElement.TryGetProperty("users", out var userList) && userList.ValueKind == JsonValueKind.Array
+                    ? userList
+                    : throw new InvalidOperationException("Supabase returned an unexpected user-list response.");
+
+            foreach (var user in users.EnumerateArray())
+            {
+                if (!user.TryGetProperty("id", out var idValue)
+                    || !Guid.TryParse(idValue.GetString(), out var userId)
+                    || !user.TryGetProperty("email", out var emailValue)
+                    || string.IsNullOrWhiteSpace(emailValue.GetString()))
+                    continue;
+
+                var appMetadata = user.TryGetProperty("app_metadata", out var appMetadataValue)
+                    && appMetadataValue.ValueKind == JsonValueKind.Object
+                        ? appMetadataValue
+                        : default;
+                var userMetadata = user.TryGetProperty("user_metadata", out var userMetadataValue)
+                    && userMetadataValue.ValueKind == JsonValueKind.Object
+                        ? userMetadataValue
+                        : default;
+                var accountType = appMetadata.ValueKind == JsonValueKind.Object
+                    && appMetadata.TryGetProperty("account_type", out var accountTypeValue)
+                    && accountTypeValue.ValueKind == JsonValueKind.String
+                        ? accountTypeValue.GetString()!.Trim()
+                        : string.Empty;
+                var department = appMetadata.ValueKind == JsonValueKind.Object
+                    && appMetadata.TryGetProperty("department", out var trustedDepartmentValue)
+                    && trustedDepartmentValue.ValueKind == JsonValueKind.String
+                    && !string.IsNullOrWhiteSpace(trustedDepartmentValue.GetString())
+                        ? trustedDepartmentValue.GetString()!.Trim()
+                        : userMetadata.ValueKind == JsonValueKind.Object
+                            && userMetadata.TryGetProperty("department", out var profileDepartmentValue)
+                            && profileDepartmentValue.ValueKind == JsonValueKind.String
+                                ? profileDepartmentValue.GetString()!.Trim()
+                                : string.Empty;
+
+                accounts.Add(new SupabaseAccountRecord
+                {
+                    Id = userId,
+                    Email = emailValue.GetString()!.Trim(),
+                    AccountType = accountType,
+                    Department = department,
+                    CreatedAt = ReadTimestamp(user, "created_at"),
+                    LastSignInAt = ReadTimestamp(user, "last_sign_in_at")
+                });
+            }
+
+            if (users.GetArrayLength() < pageSize)
+                return accounts;
+            if (accounts.Count >= 50_000)
+                throw new InvalidOperationException("The account directory contains too many users to load at once.");
+        }
+    }
+
+    public async Task<string> EnsureAdministratorAsync(string email, string password, CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+        var normalizedEmail = email.Trim();
+        if (string.IsNullOrWhiteSpace(normalizedEmail) || string.IsNullOrWhiteSpace(password))
+            throw new InvalidOperationException("Admin:Email and Admin:Password must both be set to create the administrator account.");
+
+        var existing = (await ListAccountsAsync(cancellationToken))
+            .FirstOrDefault(account => string.Equals(account.Email, normalizedEmail, StringComparison.OrdinalIgnoreCase));
+
+        if (existing is null)
+        {
+            using var createRequest = CreateRequest(HttpMethod.Post, "/auth/v1/admin/users", new
+            {
+                email = normalizedEmail,
+                password,
+                email_confirm = true,
+                app_metadata = new { account_type = "Admin" }
+            }, _settings.ServiceRoleKey);
+            using var createResponse = await http.SendAsync(createRequest, cancellationToken);
+            await EnsureSuccessAsync(createResponse, cancellationToken);
+            return "created";
+        }
+
+        if (string.Equals(existing.AccountType, "Admin", StringComparison.Ordinal))
+            return "unchanged";
+
+        // Promote the existing account to the bootstrap administrator and set the configured
+        // password so the documented administrator credentials work immediately.
+        using var promoteRequest = CreateRequest(
+            HttpMethod.Put,
+            $"/auth/v1/admin/users/{existing.Id}",
+            new { password, app_metadata = new { account_type = "Admin" } },
+            _settings.ServiceRoleKey);
+        using var promoteResponse = await http.SendAsync(promoteRequest, cancellationToken);
+        await EnsureSuccessAsync(promoteResponse, cancellationToken);
+        return "promoted";
+    }
+
     public async Task<IReadOnlyDictionary<Guid, string>> GetEmailsByUserIdsAsync(
         IReadOnlyCollection<Guid> userIds,
         CancellationToken cancellationToken = default)
@@ -92,7 +207,7 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         }
     }
 
-    public async Task CreateAccountAsync(string email, string password, string role, string department, CancellationToken cancellationToken = default)
+    public async Task<Guid> CreateAccountAsync(string email, string password, string role, string department, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();
         EnsureServiceRoleConfigured();
@@ -114,6 +229,13 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         }, _settings.ServiceRoleKey);
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+        using var json = await JsonDocument.ParseAsync(
+            await response.Content.ReadAsStreamAsync(cancellationToken),
+            cancellationToken: cancellationToken);
+        return json.RootElement.TryGetProperty("id", out var idValue)
+            && Guid.TryParse(idValue.GetString(), out var createdUserId)
+                ? createdUserId
+                : Guid.Empty;
     }
 
     public async Task<SupabaseUserSession> SignInWithPasswordAsync(string email, string password, CancellationToken cancellationToken = default)
@@ -126,7 +248,7 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         var accountType = user.TryGetProperty("app_metadata", out var appMetadata)
             && appMetadata.TryGetProperty("account_type", out var accountTypeValue)
             && accountTypeValue.ValueKind == JsonValueKind.String
-            && accountTypeValue.GetString() is "Employee" or "Supervisor" or "Manager"
+            && accountTypeValue.GetString() is "Employee" or "Supervisor" or "Manager" or "Admin"
                 ? accountTypeValue.GetString()!
                 : string.Empty;
         var profileDepartment = user.TryGetProperty("user_metadata", out var userMetadata)
@@ -288,6 +410,13 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         if (string.Equals(new Uri(_settings.Url).Host, "supabase.com", StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("Supabase:Url must be the project's API URL (https://<project-ref>.supabase.co), not the Supabase dashboard URL.");
     }
+
+    private static DateTimeOffset? ReadTimestamp(JsonElement user, string propertyName) =>
+        user.TryGetProperty(propertyName, out var value)
+        && value.ValueKind == JsonValueKind.String
+        && DateTimeOffset.TryParse(value.GetString(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var timestamp)
+            ? timestamp
+            : null;
 
     private static async Task EnsureSuccessAsync(HttpResponseMessage response, CancellationToken cancellationToken)
     {

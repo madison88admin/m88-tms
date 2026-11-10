@@ -118,6 +118,10 @@ builder.Services.AddRateLimiter(options =>
 });
 builder.Services.AddHttpClient<ISupabaseAuthService, SupabaseAuthService>();
 builder.Services.AddHttpClient<IValidationSubmissionService, SupabaseValidationSubmissionService>();
+builder.Services.AddScoped<IAuditLogService, AuditLogService>();
+builder.Services.AddScoped<IAdminAccountStore, AdminAccountStore>();
+builder.Services.AddScoped<IUserSignupStore, UserSignupStore>();
+builder.Services.AddHostedService<AdminAccountBootstrapService>();
 builder.Services.AddAuthentication("SupervisorCookie")
     .AddCookie("SupervisorCookie", options =>
     {
@@ -140,11 +144,47 @@ builder.Services.AddAuthorization(options =>
         policy.RequireAuthenticatedUser().RequireAssertion(context => EmployeeFormsAuthorization.CanAccess(context.User)));
     options.AddPolicy("EmployeeOnly", policy =>
         policy.RequireAuthenticatedUser().RequireClaim("account_type", "Employee"));
+    options.AddPolicy("AdminOnly", policy =>
+        policy.RequireAuthenticatedUser().RequireClaim("account_type", "Admin"));
 });
 
 var app = builder.Build();
 
+// Safe startup diagnostic: reports which OTP mail provider is selected and whether its
+// credentials were actually loaded, without printing any secret value.
+app.Logger.LogInformation(
+    "OTP email provider setting: {Provider}; Brevo credentials loaded: {BrevoReady}; EmailSettings mailbox loaded: {MailboxReady}",
+    string.IsNullOrWhiteSpace(builder.Configuration["Email:Provider"]) ? "auto" : builder.Configuration["Email:Provider"],
+    !string.IsNullOrWhiteSpace(builder.Configuration["Brevo:SmtpEmail"])
+        && !string.IsNullOrWhiteSpace(builder.Configuration["Brevo:SmtpPassword"]),
+    !string.IsNullOrWhiteSpace(builder.Configuration["EmailSettings:Email"])
+        && !string.IsNullOrWhiteSpace(builder.Configuration["EmailSettings:Password"]));
+
+
 // Configure the HTTP request pipeline.
+// Audit storage is created on demand, but initialize it at startup so configuration
+// problems are visible in the host log before users start working.
+using (var startupScope = app.Services.CreateScope())
+{
+    var audit = startupScope.ServiceProvider.GetRequiredService<IAuditLogService>();
+    if (audit.ConfigurationWarning is { } auditWarning)
+        app.Logger.LogWarning("{AuditWarning}", auditWarning);
+    else
+        await audit.InitializeAsync();
+
+    var adminAccounts = startupScope.ServiceProvider.GetRequiredService<IAdminAccountStore>();
+    if (adminAccounts.ConfigurationWarning is { } adminWarning)
+        app.Logger.LogWarning("{AdminTableWarning}", adminWarning);
+    else
+        await adminAccounts.InitializeAsync();
+
+    var userSignups = startupScope.ServiceProvider.GetRequiredService<IUserSignupStore>();
+    if (userSignups.ConfigurationWarning is { } userSignupWarning)
+        app.Logger.LogWarning("{UserSignupWarning}", userSignupWarning);
+    else
+        await userSignups.InitializeAsync();
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");

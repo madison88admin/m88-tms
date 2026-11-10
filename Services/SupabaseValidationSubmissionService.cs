@@ -77,6 +77,12 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
         }
     }
 
+    public Task<IReadOnlyList<EmployeeSubmission>> ListAllEmployeeSubmissionsAsync(CancellationToken cancellationToken = default) =>
+        ListAllServiceRoleRowsAsync<EmployeeSubmission>("employee_submissions", null, cancellationToken);
+
+    public Task<IReadOnlyList<ValidationSubmission>> ListAllSupervisorSubmissionsAsync(CancellationToken cancellationToken = default) =>
+        ListAllServiceRoleRowsAsync<ValidationSubmission>("validation_submissions", null, cancellationToken);
+
     public async Task<EmployeeSubmission?> GetEmployeeSubmissionByDepartmentAsync(string department, Guid submissionId, CancellationToken cancellationToken = default)
     {
         EnsureDepartmentLookupConfigured(department);
@@ -197,6 +203,34 @@ public sealed class SupabaseValidationSubmissionService(HttpClient http, IOption
             new Uri(projectUrl, $"/rest/v1/validation_drafts?user_id=eq.{userId}"), accessToken);
         using var response = await http.SendAsync(request, cancellationToken);
         await EnsureSuccessAsync(response, cancellationToken);
+    }
+
+    private async Task<IReadOnlyList<T>> ListAllServiceRoleRowsAsync<T>(string table, string? department, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(_settings.ServiceRoleKey))
+            throw new InvalidOperationException("Administrator reporting requires Supabase:ServiceRoleKey in server-side configuration.");
+
+        var projectUrl = GetProjectUrl();
+        var records = new List<T>();
+        const int pageSize = 1000;
+        var departmentFilter = string.IsNullOrWhiteSpace(department)
+            ? string.Empty
+            : $"&department={Uri.EscapeDataString($"eq.{department}")}";
+        for (var offset = 0; ; offset += pageSize)
+        {
+            using var request = CreateServiceRoleRequest(
+                HttpMethod.Get,
+                new Uri(projectUrl, $"/rest/v1/{table}?select=*{departmentFilter}&order=created_at.desc"),
+                offset,
+                offset + pageSize - 1);
+            using var response = await http.SendAsync(request, cancellationToken);
+            await EnsureSuccessAsync(response, cancellationToken);
+            var page = await response.Content.ReadFromJsonAsync<List<T>>(cancellationToken: cancellationToken) ?? [];
+            records.AddRange(page);
+            if (page.Count < pageSize) return records;
+            if (records.Count >= 20_000)
+                throw new InvalidOperationException("Too many records to load at once. Filter the export by department.");
+        }
     }
 
     private Uri GetProjectUrl()

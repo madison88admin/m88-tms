@@ -54,6 +54,14 @@ button, input, select, textarea { font: inherit; }
     max-width: 42vw;
     height: auto;
 }
+/* Light theme uses the dark-blue logo, dark theme uses the white logo. */
+.m88-page-brand .m88-logo-dark { display: none; }
+html[data-theme="dark"] .m88-page-brand .m88-logo-light { display: none; }
+html[data-theme="dark"] .m88-page-brand .m88-logo-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme]) .m88-page-brand .m88-logo-light { display: none; }
+    html:not([data-theme]) .m88-page-brand .m88-logo-dark { display: block; }
+}
 
 .page-shell {
     width: min(1280px, calc(100% - 48px));
@@ -1088,7 +1096,7 @@ body.auth-landing {
     .auth-landing .auth-form-card { border-color: var(--auth-line); background: var(--auth-paper); box-shadow: 0 18px 50px rgba(0, 0, 0, .25); }
     .auth-landing.auth-login .auth-form-card { border-color: #3b4b56; background: #17222c; box-shadow: 0 24px 70px rgba(5, 23, 38, .45); }
     .auth-landing.auth-login .auth-form-eyebrow { color: #6ea7ca; }
-    .auth-landing.auth-login .auth-form-card h1 { color: #2d78a7; }
+    .auth-landing.auth-login .auth-form-card h1 { color: #fff; }
     .auth-landing.auth-register .auth-form-card h1 { color: #fff; }
     .auth-landing.auth-login .auth-form-description,
     .auth-landing.auth-login .auth-switch { color: #9cafbd; }

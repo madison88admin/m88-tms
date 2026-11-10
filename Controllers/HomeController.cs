@@ -1,4 +1,4 @@
-using System.Net;
+﻿using System.Net;
 using System.IO.Compression;
 using System.Text;
 using Microsoft.AspNetCore.Mvc;
@@ -18,12 +18,18 @@ public class HomeController : Controller
     private readonly ILogger<HomeController> _logger;
     private readonly IValidationSubmissionService _submissions;
     private readonly ISupabaseAuthService _auth;
+    private readonly IAuditLogService _audit;
 
-    public HomeController(ILogger<HomeController> logger, IValidationSubmissionService submissions, ISupabaseAuthService auth)
+    public HomeController(
+        ILogger<HomeController> logger,
+        IValidationSubmissionService submissions,
+        ISupabaseAuthService auth,
+        IAuditLogService audit)
     {
         _logger = logger;
         _submissions = submissions;
         _auth = auth;
+        _audit = audit;
     }
 
     [AllowAnonymous]
@@ -77,6 +83,7 @@ public class HomeController : Controller
             }
         }
         ViewData["EmployeeDraft"] = draft;
+        await AuditAsync("Employee Forms", "Opened employee form", "Form");
         return View();
     }
 
@@ -128,6 +135,7 @@ public class HomeController : Controller
             _logger.LogError(exception, "Could not load the signed-in user's completed forms.");
             ViewData["LoadError"] = "Your saved forms could not be loaded. Check the database setup and try again.";
         }
+        await AuditAsync("Employee Forms", "Viewed my forms", "Form", null, $"{records.Count} form record(s) listed.");
         return View(records);
     }
 
@@ -148,6 +156,8 @@ public class HomeController : Controller
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             records.AddRange(submissions.Select(record => ToDepartmentFormRecord(record, emails)));
             records = records.OrderByDescending(record => record.CreatedAt).ToList();
+            await AuditAsync("Employee Forms", "Viewed department employee forms", "Department", department,
+                $"{records.Count} response(s) reviewed.", department);
             return View(new EmployeeDepartmentFormsViewModel
             {
                 Department = department,
@@ -180,6 +190,8 @@ public class HomeController : Controller
             var submissions = await ListEmployeeSubmissionsForDepartmentAsync(department, cancellationToken);
             var emails = await _auth.GetEmailsByUserIdsAsync(submissions.Select(record => record.UserId).Distinct().ToArray(), cancellationToken);
             var records = submissions.Select(record => ToDepartmentFormRecord(record, emails)).ToArray();
+            await AuditAsync("Employee Forms", "Opened department PDF report", "Department", department,
+                $"{records.Length} response(s) included.", department);
             return View(new EmployeeDepartmentFormsViewModel { Department = department, Records = records });
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
@@ -209,7 +221,7 @@ public class HomeController : Controller
                 .ToArray();
             var sheets = new List<ExcelWorksheetExport>
             {
-                BuildEmployeeResponseSheet("All Responses", records)
+                ExcelWorkbookBuilder.BuildEmployeeResponseSheet("All Responses", records)
             };
             var employeeSheets = BuildEmployeeResponseSheets(records);
             foreach (var employeeSheet in employeeSheets)
@@ -217,13 +229,15 @@ public class HomeController : Controller
                 var employeeRecords = records
                     .Where(record => record.UserId == employeeSheet.UserId)
                     .ToArray();
-                sheets.Add(BuildEmployeeResponseSheet(employeeSheet.SheetName, employeeRecords));
+                sheets.Add(ExcelWorkbookBuilder.BuildEmployeeResponseSheet(employeeSheet.SheetName, employeeRecords));
             }
 
+            await AuditAsync("Exports", "Exported department employee forms to Excel", "Department", department,
+                $"{records.Length} response(s) exported.", department);
             return File(
-                CreateExcelWorkbook(sheets),
+                ExcelWorkbookBuilder.CreateWorkbook(sheets),
                 "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-                $"EmployeeResponses_{ExcelFileToken(department)}_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx");
+                $"EmployeeResponses_{ExcelWorkbookBuilder.ExcelFileToken(department)}_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx");
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
@@ -236,7 +250,7 @@ public class HomeController : Controller
     [Authorize]
     [ValidateAntiForgeryToken]
     [RequestSizeLimit(10_000_000)]
-    public IActionResult ExportFormsExcel([FromBody] FormExcelExportRequest? request)
+    public async Task<IActionResult> ExportFormsExcel([FromBody] FormExcelExportRequest? request)
     {
         if (!IsEmployeeAccount() && !IsSupervisorAccount()) return Forbid();
         if (request?.Rows is not { Count: >= 1 and <= 10_000 } rows
@@ -245,295 +259,10 @@ public class HomeController : Controller
             || rows.Sum(row => row.Sum(cell => (long)(cell?.Length ?? 0))) > 5_000_000)
             return BadRequest(new { message = "The Excel export contains too much data to process." });
 
-        var bytes = CreateExcelWorkbook([new ExcelWorksheetExport("My Forms", rows)]);
+        await AuditAsync("Exports", "Exported my forms to Excel", "Form", null, $"{rows.Count} row(s) exported.");
+        var bytes = ExcelWorkbookBuilder.CreateWorkbook([new ExcelWorksheetExport("My Forms", rows)]);
         var fileName = $"MyForms_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx";
         return File(bytes, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", fileName);
-    }
-
-    private static ExcelWorksheetExport BuildEmployeeResponseSheet(
-        string sheetName,
-        IReadOnlyList<EmployeeDepartmentFormRecordViewModel> records)
-    {
-        var activities = records
-            .Select(record => DeserializeEmployeeForm(record.FormDataJson))
-            .ToArray();
-        var answerCount = Math.Max(
-            EmployeeFormDataViewModel.Questions.Length,
-            activities.Select(form => form.Answers.Count).DefaultIfEmpty().Max());
-        var headers = new List<string>
-        {
-            "Date and Time the Form Was Saved/Completed",
-            "Form",
-            "Email Account/Registered Account",
-            "A - Employee Name",
-            "A - Department/Team",
-            "A - Position/Role",
-            "Response Status",
-            "A - Immediate Supervisor",
-            "A - Study Date",
-            "A - Total Working Hours",
-            "B - Core Task",
-            "B - Start-End Time",
-            "B - Frequency (Periodic Tasks)",
-            "B - Volume (No. of Transactions)",
-            "B - Duration (Minutes)",
-            "B - Waiting/Delay (Minutes)",
-            "B - Delay Cause",
-            "B - Active Time (Duration-Waiting)",
-            "B - Average Time/Transaction (Active Time ÷ Volume)",
-            "B - System/Tools Used",
-            "B - Work Mode"
-        };
-        headers.AddRange(Enumerable.Range(0, answerCount)
-            .Select(index => index < EmployeeFormDataViewModel.Questions.Length
-                ? $"C - {index + 1}. {EmployeeFormDataViewModel.Questions[index]}"
-                : $"C - {index + 1}. Answer {index + 1}"));
-
-        var rows = new List<List<string?>> { headers.Cast<string?>().ToList() };
-        for (var recordIndex = 0; recordIndex < records.Count; recordIndex++)
-        {
-            var record = records[recordIndex];
-            var form = activities[recordIndex];
-            var fields = form.Fields;
-            var answerValues = Enumerable.Range(0, answerCount)
-                .Select(index => index < form.Answers.Count ? form.Answers[index] : string.Empty)
-                .ToArray();
-            var activityRows = form.Activities.Count == 0
-                ? new EmployeeActivityViewModel?[] { null }
-                : form.Activities.Cast<EmployeeActivityViewModel?>().ToArray();
-
-            foreach (var activity in activityRows)
-            {
-                var row = new List<string?>
-                {
-                    record.CreatedAt.ToLocalTime().ToString("yyyy/MM/dd - HH:mm:ss", CultureInfo.InvariantCulture),
-                    "Time and Motion Study - Employee Forms",
-                    record.Email,
-                    string.IsNullOrWhiteSpace(fields.EmployeeName) ? record.EmployeeName : fields.EmployeeName,
-                    string.IsNullOrWhiteSpace(fields.DepartmentTeam) ? record.Department : fields.DepartmentTeam,
-                    string.IsNullOrWhiteSpace(fields.PositionRole) ? record.Position : fields.PositionRole,
-                    "Submitted",
-                    fields.ImmediateSupervisor,
-                    string.IsNullOrWhiteSpace(fields.StudyDate)
-                        ? record.StudyDate?.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) ?? string.Empty
-                        : fields.StudyDate,
-                    fields.TotalWorkingHours,
-                    activity is null ? string.Empty : activity.Task == "Other task" ? activity.OtherTask : activity.Task,
-                    activity is null ? string.Empty : $"{ExcelTime(activity.StartTime)} - {ExcelTime(activity.EndTime)}",
-                    activity?.Frequency,
-                    activity?.Volume,
-                    activity is null ? string.Empty : (activity.DurationMinutes).ToString("0.##", CultureInfo.InvariantCulture),
-                    activity is null ? string.Empty : activity.WaitingMinutes.ToString("0.##", CultureInfo.InvariantCulture),
-                    activity is null
-                        ? string.Empty
-                        : DisplayEmployeeDelayCause(activity.DelayCause, activity.OtherDelayCause),
-                    activity is null ? string.Empty : activity.ActiveMinutes.ToString("0.##", CultureInfo.InvariantCulture),
-                    activity is null ? string.Empty : activity.AverageActiveMinutes.ToString("0.##", CultureInfo.InvariantCulture),
-                    activity?.SystemUsed,
-                    activity?.WorkMode
-                };
-                row.AddRange(answerValues);
-                rows.Add(row);
-            }
-        }
-
-        return new ExcelWorksheetExport(sheetName, rows);
-    }
-
-    private static EmployeeFormDataViewModel DeserializeEmployeeForm(string formDataJson) =>
-        JsonSerializer.Deserialize<EmployeeFormDataViewModel>(formDataJson, new JsonSerializerOptions
-        {
-            PropertyNameCaseInsensitive = true
-        }) ?? new EmployeeFormDataViewModel();
-
-    private static string DisplayEmployeeDelayCause(string cause, string otherCause)
-    {
-        var display = cause switch
-        {
-            "A" => "Approval",
-            "B" => "Missing / awaiting information",
-            "C" => "System issue or response",
-            "D" => "External party (customer / vendor)",
-            "E" => "Other (specify)",
-            "N" => "None",
-            _ => cause
-        };
-        return string.IsNullOrWhiteSpace(otherCause) ? display : $"{display}: {otherCause}";
-    }
-
-    private static string ExcelTime(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value)) return string.Empty;
-        if (DateTime.TryParseExact(value, ["HH:mm", "HH:mm:ss", "h:mm tt", "hh:mm tt"], CultureInfo.InvariantCulture,
-                DateTimeStyles.None, out var time))
-            return time.ToString("h:mm tt", CultureInfo.InvariantCulture);
-        return value;
-    }
-
-    private static byte[] CreateExcelWorkbook(IReadOnlyList<ExcelWorksheetExport> sheets)
-    {
-        if (sheets.Count == 0)
-            throw new InvalidOperationException("An Excel workbook must contain at least one worksheet.");
-
-        var sheetNames = MakeExcelSheetNamesUnique(sheets.Select(sheet => sheet.Name));
-        var worksheets = sheets.Select((sheet, index) => CreateWorksheetXml(sheet.Rows, index + 1)).ToArray();
-        var contentTypeSheets = string.Concat(Enumerable.Range(1, sheets.Count)
-            .Select(index => $"<Override PartName=\"/xl/worksheets/sheet{index}.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/>"));
-        var workbookSheets = string.Concat(sheetNames.Select((name, index) =>
-            $"<sheet name=\"{EscapeXml(name)}\" sheetId=\"{index + 1}\" r:id=\"rId{index + 1}\"/>"));
-        var worksheetRelationships = string.Concat(Enumerable.Range(1, sheets.Count)
-            .Select(index => $"<Relationship Id=\"rId{index}\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet{index}.xml\"/>"));
-        var stylesRelationshipId = $"rId{sheets.Count + 1}";
-        var contentTypes = $"""
-            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
-              <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
-              <Default Extension="xml" ContentType="application/xml"/>
-              <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>
-              {contentTypeSheets}
-              <Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>
-            </Types>
-            """;
-        const string packageRelationships = """
-            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-              <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>
-            </Relationships>
-            """;
-        var workbook = $"""
-            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">
-              <sheets>{workbookSheets}</sheets>
-            </workbook>
-            """;
-        var workbookRelationships = $"""
-            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
-              {worksheetRelationships}
-              <Relationship Id="{stylesRelationshipId}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
-            </Relationships>
-            """;
-        const string styles = """
-            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-              <fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><color rgb="FFFFFFFF"/><sz val="11"/><name val="Calibri"/></font></fonts>
-              <fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF153B5B"/><bgColor indexed="64"/></patternFill></fill></fills>
-              <borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>
-              <cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>
-              <cellXfs count="3">
-                <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>
-                <xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment vertical="top" wrapText="1"/></xf>
-                <xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyAlignment="1"><alignment horizontal="center" vertical="center" wrapText="1"/></xf>
-              </cellXfs>
-              <cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>
-            </styleSheet>
-            """;
-
-        using var stream = new MemoryStream();
-        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
-        {
-            AddExcelEntry(archive, "[Content_Types].xml", contentTypes);
-            AddExcelEntry(archive, "_rels/.rels", packageRelationships);
-            AddExcelEntry(archive, "xl/workbook.xml", workbook);
-            AddExcelEntry(archive, "xl/_rels/workbook.xml.rels", workbookRelationships);
-            AddExcelEntry(archive, "xl/styles.xml", styles);
-            for (var index = 0; index < worksheets.Length; index++)
-                AddExcelEntry(archive, $"xl/worksheets/sheet{index + 1}.xml", worksheets[index]);
-        }
-        return stream.ToArray();
-    }
-
-    private static string CreateWorksheetXml(IReadOnlyList<List<string?>> rows, int sheetIndex)
-    {
-        if (rows.Count == 0)
-            throw new InvalidOperationException("Each Excel worksheet must include a header row.");
-        var maxColumns = rows.Max(row => row.Count);
-        var sheetData = new StringBuilder();
-        for (var rowIndex = 0; rowIndex < rows.Count; rowIndex++)
-        {
-            sheetData.Append("<row r=\"").Append(rowIndex + 1).Append('"');
-            if (rowIndex == 0) sheetData.Append(" ht=\"36\" customHeight=\"1\"");
-            sheetData.Append('>');
-            for (var columnIndex = 0; columnIndex < rows[rowIndex].Count; columnIndex++)
-            {
-                var cellReference = $"{ExcelColumnName(columnIndex + 1)}{rowIndex + 1}";
-                var styleIndex = rowIndex == 0 ? 2 : 1;
-                sheetData.Append("<c r=\"").Append(cellReference).Append("\" s=\"").Append(styleIndex)
-                    .Append("\" t=\"inlineStr\"><is><t xml:space=\"preserve\">")
-                    .Append(EscapeXml(rows[rowIndex][columnIndex] ?? string.Empty))
-                    .Append("</t></is></c>");
-            }
-            sheetData.Append("</row>");
-        }
-
-        var lastColumn = ExcelColumnName(maxColumns);
-        return $"""
-            <?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-            <worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">
-              <dimension ref="A1:{lastColumn}{rows.Count}"/>
-              <sheetViews><sheetView workbookViewId="0" tabSelected="{(sheetIndex == 1 ? 1 : 0)}"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>
-              <sheetFormatPr defaultRowHeight="30"/>
-              <cols><col min="1" max="{maxColumns}" width="30" customWidth="1"/></cols>
-              <sheetData>{sheetData}</sheetData>
-              <autoFilter ref="A1:{lastColumn}{rows.Count}"/>
-            </worksheet>
-            """;
-    }
-
-    private static List<string> MakeExcelSheetNamesUnique(IEnumerable<string> names)
-    {
-        var assigned = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var result = new List<string>();
-        foreach (var name in names)
-        {
-            var baseName = new string(name
-                .Where(character => character is not '[' and not ']' and not ':' and not '*' and not '?' and not '/' and not '\\')
-                .ToArray()).Trim('\'');
-            if (string.IsNullOrWhiteSpace(baseName))
-                baseName = "Responses";
-            baseName = baseName[..Math.Min(baseName.Length, 31)];
-            var uniqueName = baseName;
-            for (var suffix = 2; !assigned.Add(uniqueName); suffix++)
-            {
-                var suffixText = $"_{suffix}";
-                uniqueName = $"{baseName[..Math.Min(baseName.Length, 31 - suffixText.Length)]}{suffixText}";
-            }
-            result.Add(uniqueName);
-        }
-        return result;
-    }
-
-    private static string ExcelFileToken(string value) =>
-        string.Concat(value.Select(character => char.IsLetterOrDigit(character) ? character : '_')).Trim('_');
-
-    private sealed record ExcelWorksheetExport(string Name, IReadOnlyList<List<string?>> Rows);
-
-    private static void AddExcelEntry(ZipArchive archive, string path, string content)
-    {
-        var entry = archive.CreateEntry(path, CompressionLevel.Fastest);
-        using var writer = new StreamWriter(entry.Open(), new UTF8Encoding(false));
-        writer.Write(content);
-    }
-
-    private static string EscapeXml(string value)
-    {
-        var safeValue = new StringBuilder(value.Length);
-        foreach (var rune in value.EnumerateRunes())
-            if (rune.Value is 0x9 or 0xA or 0xD or >= 0x20 and <= 0xD7FF or >= 0xE000 and <= 0xFFFD or >= 0x10000 and <= 0x10FFFF)
-                safeValue.Append(rune);
-        return System.Security.SecurityElement.Escape(safeValue.ToString()) ?? string.Empty;
-    }
-
-    private static string ExcelColumnName(int columnNumber)
-    {
-        var name = new StringBuilder();
-        while (columnNumber > 0)
-        {
-            columnNumber--;
-            name.Insert(0, (char)('A' + columnNumber % 26));
-            columnNumber /= 26;
-        }
-        return name.ToString();
     }
 
     [Authorize]
@@ -541,6 +270,7 @@ public class HomeController : Controller
     public async Task<IActionResult> FormDetails(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
+        await AuditAsync("Employee Forms", "Opened form details", "Form", id.ToString(), "Requested a completed form.");
         try
         {
             if (IsEmployeeAccount())
@@ -612,6 +342,7 @@ public class HomeController : Controller
     public async Task<IActionResult> EditForm(Guid id, CancellationToken cancellationToken)
     {
         if (!GetIdentity(out var userId, out var accessToken)) return Challenge();
+        await AuditAsync("Employee Forms", "Opened form for editing", "Form", id.ToString(), "Requested an editable form.");
         try
         {
             if (IsEmployeeAccount())
@@ -659,6 +390,7 @@ public class HomeController : Controller
                 : IsSupervisorAccount() && await _submissions.DeleteSupervisorSubmissionAsync(userId, id, accessToken, cancellationToken);
             if (!deleted) return NotFound();
             TempData["FormNotice"] = "Your form was deleted successfully.";
+            await AuditAsync("Employee Forms", "Deleted form", "Form", id.ToString(), "A completed form was deleted.");
         }
         catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
         {
@@ -685,6 +417,7 @@ public class HomeController : Controller
         try
         {
             await _submissions.SaveDraftDataAsync(userId, assignedFormData, accessToken, cancellationToken);
+            await AuditAsync("Employee Forms", "Saved employee form draft", "Draft", null, "Workday draft saved.");
             return NoContent();
         }
         catch (SupabaseRestException exception)
@@ -754,6 +487,8 @@ public class HomeController : Controller
                     _logger.LogWarning(exception, "The employee form was saved, but its draft could not be removed.");
                 }
             }
+            await AuditAsync("Employee Forms", id.HasValue ? "Updated employee form" : "Submitted employee form",
+                "Form", submission.Id.ToString(), $"{employeeName} ({position}) submitted for {department}.");
             return Json(new { id = submission.Id });
         }
         catch (SupabaseRestException exception)
@@ -887,12 +622,16 @@ public class HomeController : Controller
             TempData["FormNotice"] = saveMode == "submit"
                 ? "Your manager/supervisor form was submitted and saved to your account."
                 : "Your manager/supervisor form was updated.";
+            await AuditAsync("Supervisor Forms", saveMode == "submit" ? "Updated validation form" : "Saved validation form",
+                "Form", model.SubmissionId?.ToString(), $"{model.SupervisorName} saved the validation form for {model.Department}.");
             return RedirectToRoute("MyFormsPage");
         }
 
         if (saveMode == "submit")
         {
             TempData["FormNotice"] = "Your manager/supervisor form was submitted and saved to your account.";
+            await AuditAsync("Supervisor Forms", "Submitted validation form",
+                "Form", model.SubmissionId?.ToString(), $"{model.SupervisorName} submitted the validation form for {model.Department}.");
             return RedirectToRoute("MyFormsPage");
         }
 
@@ -1019,6 +758,35 @@ public class HomeController : Controller
     }
 
     private static string SavedDateToken() => DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(8)).ToString("yyyyMMdd", CultureInfo.InvariantCulture);
+
+    private Task AuditAsync(
+        string category,
+        string action,
+        string entityType = "",
+        string? entityId = null,
+        string details = "",
+        string? department = null,
+        bool succeeded = true)
+    {
+        Guid? userId = Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedUserId)
+            ? parsedUserId
+            : null;
+        var auditDepartment = department
+            ?? User.FindFirstValue("department")
+            ?? User.FindFirstValue("profile_department")
+            ?? string.Empty;
+        return _audit.RecordAsync(new AuditLogEvent(
+            userId,
+            User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
+            User.FindFirstValue("account_type") ?? string.Empty,
+            auditDepartment,
+            category,
+            action,
+            entityType,
+            entityId,
+            details,
+            succeeded), HttpContext);
+    }
 
     private bool GetIdentity(out Guid userId, out string accessToken)
     {

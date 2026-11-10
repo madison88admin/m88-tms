@@ -39,12 +39,43 @@ The app reads and writes submissions through Supabase REST with the signed-in us
 
 The Supabase project and Resend free tier do not require a paid package in this app. Supabase Free currently includes 500 MB of database storage and 50,000 monthly active users; inactive free projects may pause after one week.
 
+## Administrator workspace
+
+The administrator area at `/madison88-tms-admin` provides a statistics dashboard, an employee directory, department reports, an audit log, and Excel exports of all or one department's employee data. Access requires a signed-in account whose trusted Supabase `app_metadata.account_type` is `Admin`.
+
+On startup the app creates that account, or promotes the existing one, from these settings:
+
+- `Admin:Email` — the administrator's sign-in email.
+- `Admin:Password` — the bootstrap password applied when the account is created or promoted.
+
+Keep them in user secrets locally and set `Admin__Email` and `Admin__Password` in the host's environment variables. Leaving both unset disables the bootstrap step.
+
+### Audit trail
+
+Administrator functions use their own dedicated tables, kept separate from the employee form tables (`validation_submissions`, `employee_submissions`, `validation_drafts`):
+
+- `public.audit_logs` — sign-ins, sign-outs, registrations, password resets, employee form actions, exports, and administrator actions.
+- `public.admin_created_accounts` — employee accounts provisioned from the admin workspace (email, role, department, who created it, when). Passwords are never stored.
+- `public.user_signups` — user-initiated sign-ups (self-service, invitation, import, or admin-created). Tracks signup source, onboarding progress, and role/department assignment.
+
+These tables are stored in the project's Supabase database. The app writes to them through the Supabase REST API using `Supabase:Url` and `Supabase:ServiceRoleKey`, which the rest of the backend already uses, so no extra database credentials are needed. When a PostgreSQL connection string is also present (`ConnectionStrings:DefaultConnection`, `Audit:ConnectionString`, or `Admin:ConnectionString`), the app uses it instead. `Database/admin_tables.sql` creates the tables and indexes manually when a new Supabase project needs them. A storage failure never blocks the action being performed, and the administrator pages show a warning when a table is unavailable.
+
+### Adding employees from the admin workspace
+
+On **Employees**, an administrator can create an account with only an email, department, role, and password. The account is created confirmed through the Supabase admin API, so the employee can sign in immediately with that password and no email verification code. Every creation is written to `admin_created_accounts` and to the audit trail.
+
+### Self-service user sign-ups
+
+Non-admin sign-ups are tracked in `user_signups` with their chosen `signup_source` (self-service, invitation, import) and onboarding progress (`pending`, `completed`). Application code must record a new row when a user first registers, typically from the registration page.
+
 ## Project structure
 
 - `Controllers/HomeController.cs` serves the role-specific forms and account-scoped saved-form operations.
 - `Models/ValidationFormViewModel.cs` contains the form model, department-role data, and server-side validation.
 - `Models/ValidationSubmission.cs`, `Models/EmployeeSubmission.cs`, and `Services/` define Supabase persistence and CRUD operations.
-- `Database/schema.sql` creates the existing tables; `Database/completed_forms_crud.sql` adds employee submissions and CRUD row-level security policies.
+- `Database/schema.sql` creates the existing tables; `Database/completed_forms_crud.sql` adds employee submissions and CRUD row-level security policies; `Database/admin_tables.sql` creates the dedicated administrator tables.
+- `Controllers/AdminController.cs` and `Views/Admin/` provide the administrator dashboard, directory, account creation, department reports, audit log, and Excel exports.
+- `Services/AuditLogService.cs` writes and queries the audit trail; `Services/AdminAccountStore.cs` stores administrator-created accounts; `Services/ExcelWorkbookBuilder.cs` builds every .xlsx export.
 - `wwwroot/core-task-catalog.json` contains the supplied role-specific task choices (category headings are omitted).
 - `Views/Home/Index.cshtml` is the strongly typed Razor form.
 - `wwwroot/css/site.css` and `wwwroot/js/validation-form.js` provide the responsive design and dynamic task-row behavior.

@@ -13,6 +13,8 @@ namespace SupervisorValidation.Controllers;
 public sealed class AuthController(
     ISupabaseAuthService auth,
     IEmailVerificationService emailVerification,
+    IAuditLogService auditLog,
+    IUserSignupStore userSignupStore,
     IOptions<OtpOptions> otpOptions,
     ILogger<AuthController> logger) : Controller
 {
@@ -64,6 +66,8 @@ public sealed class AuthController(
 
         if (!accountExists)
         {
+            await auditLog.RecordAsync(new AuditLogEvent(null, model.Email, string.Empty, string.Empty,
+                "Authentication", "Sign-in", "Account", null, "Sign-in rejected: account not registered.", false), HttpContext);
             ModelState.AddModelError(string.Empty, "Account not registered in this form yet");
             return View(model);
         }
@@ -71,9 +75,11 @@ public sealed class AuthController(
         try
         {
             var session = await auth.SignInWithPasswordAsync(model.Email, model.Password, cancellationToken);
-            if (session.AccountType is not ("Employee" or "Supervisor" or "Manager"))
+            if (session.AccountType is not ("Employee" or "Supervisor" or "Manager" or "Admin"))
             {
                 logger.LogWarning("Sign-in was denied because the account has no recognized trusted account type.");
+                await auditLog.RecordAsync(new AuditLogEvent(session.UserId, session.Email, session.AccountType, session.Department,
+                    "Authentication", "Sign-in", "Account", session.UserId.ToString(), "Sign-in rejected: account type is not authorized.", false), HttpContext);
                 ModelState.AddModelError(string.Empty, "This account is not configured for access. Contact an administrator.");
                 return View(model);
             }
@@ -90,6 +96,8 @@ public sealed class AuthController(
             if (!string.IsNullOrWhiteSpace(session.ProfileDepartment))
                 claims.Add(new Claim("profile_department", session.ProfileDepartment));
             await HttpContext.SignInAsync("SupervisorCookie", new ClaimsPrincipal(new ClaimsIdentity(claims, "SupervisorCookie")));
+            await auditLog.RecordAsync(new AuditLogEvent(session.UserId, session.Email, session.AccountType, session.Department,
+                "Authentication", "Sign-in", "Account", session.UserId.ToString(), "Signed in successfully.", true), HttpContext);
             if (IsAllowedReturnUrl(model.ReturnUrl, session.AccountType))
                 return LocalRedirect(model.ReturnUrl!);
             return session.AccountType switch
@@ -97,11 +105,14 @@ public sealed class AuthController(
                 "Employee" => RedirectToRoute("EmployeeFormPage"),
                 "Manager" => RedirectToRoute("ManagerFormPage"),
                 "Supervisor" => RedirectToRoute("SupervisorFormPage"),
+                "Admin" => RedirectToRoute("AdminDashboardPage"),
                 _ => Forbid()
             };
         }
         catch (SupabaseAuthException exception) when (exception.StatusCode is System.Net.HttpStatusCode.BadRequest or System.Net.HttpStatusCode.Unauthorized)
         {
+            await auditLog.RecordAsync(new AuditLogEvent(null, model.Email, string.Empty, string.Empty,
+                "Authentication", "Sign-in", "Account", null, "Sign-in rejected: incorrect email or password.", false), HttpContext);
             ModelState.AddModelError(string.Empty, "The email or password is incorrect.");
             return View(model);
         }
@@ -126,10 +137,7 @@ public sealed class AuthController(
     }
 
     [HttpGet("/madison88-tms-forgotpassword", Name = "ForgotPasswordPage")]
-    public IActionResult ForgotPassword()
-    {
-        return View(new ForgotPasswordViewModel());
-    }
+    public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
 
     [HttpPost("/madison88-tms-forgotpassword", Name = "PasswordResetOtpRequest")]
     [ValidateAntiForgeryToken]
@@ -143,6 +151,8 @@ public sealed class AuthController(
         {
             if (await auth.AccountExistsAsync(model.Email, cancellationToken))
                 await emailVerification.SendPasswordResetCodeAsync(model.Email, cancellationToken);
+            await auditLog.RecordAsync(new AuditLogEvent(null, model.Email, string.Empty, string.Empty,
+                "Account", "Password reset requested", "Account", null, "A password reset code was requested.", true), HttpContext);
             logger.LogInformation("Password reset OTP request processed.");
             return Ok(new
             {
@@ -194,9 +204,7 @@ public sealed class AuthController(
     [HttpPost("/madison88-tms-forgotpassword/verify", Name = "PasswordResetOtpVerify")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-reset")]
-    public async Task<IActionResult> VerifyPasswordResetOtp(
-        [FromForm] PasswordResetOtpVerificationViewModel model,
-        CancellationToken cancellationToken)
+    public async Task<IActionResult> VerifyPasswordResetOtp([FromForm] PasswordResetOtpVerificationViewModel model, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
             return BadRequest(new { message = "Enter a valid email address and six-digit OTP code." });
@@ -232,28 +240,22 @@ public sealed class AuthController(
         {
             emailVerification.RemovePasswordResetTicket(resetTicket);
             logger.LogWarning("Supabase could not start the verified password recovery session; HTTP status {StatusCode}.", exception.StatusCode);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
-            {
-                message = "Password recovery is temporarily unavailable. Please try again later."
-            });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "Password recovery is temporarily unavailable. Please try again later." });
         }
         catch (HttpRequestException exception)
         {
             emailVerification.RemovePasswordResetTicket(resetTicket);
             logger.LogWarning(exception, "Password recovery verification could not reach Supabase.");
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
-            {
-                message = "Password recovery is temporarily unavailable. Please try again later."
-            });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "Password recovery is temporarily unavailable. Please try again later." });
         }
         catch (InvalidOperationException exception)
         {
             emailVerification.RemovePasswordResetTicket(resetTicket);
             logger.LogError("Password recovery configuration is incomplete or invalid: {ConfigurationError}", exception.Message);
-            return StatusCode(StatusCodes.Status503ServiceUnavailable, new
-            {
-                message = "Password recovery is temporarily unavailable. Please try again later."
-            });
+            return StatusCode(StatusCodes.Status503ServiceUnavailable,
+                new { message = "Password recovery is temporarily unavailable. Please try again later." });
         }
     }
 
@@ -296,6 +298,8 @@ public sealed class AuthController(
             }
             await auth.ResetPasswordWithAccessTokenAsync(recoveryAccessToken, model.Password, cancellationToken);
             Response.Cookies.Delete(PasswordResetTicketCookie, new CookieOptions { Path = "/" });
+            await auditLog.RecordAsync(new AuditLogEvent(null, string.Empty, string.Empty, string.Empty,
+                "Account", "Password reset completed", "Account", null, "A verified password reset was completed.", true), HttpContext);
             logger.LogInformation("Password reset completed successfully.");
             TempData["AuthSuccess"] = "Your password has been changed. You can now log in.";
             return RedirectToRoute("LoginPage");
@@ -388,11 +392,8 @@ public sealed class AuthController(
         }
         catch (OtpRateLimitException exception)
         {
-            return StatusCode(StatusCodes.Status429TooManyRequests, new
-            {
-                message = exception.Message,
-                retryAfterSeconds = exception.RetryAfterSeconds
-            });
+            return StatusCode(StatusCodes.Status429TooManyRequests,
+                new { message = exception.Message, retryAfterSeconds = exception.RetryAfterSeconds });
         }
         catch (InvalidOperationException exception)
         {
@@ -401,11 +402,8 @@ public sealed class AuthController(
         catch (EmailDeliveryException exception)
         {
             logger.LogError(exception, "SMTP delivery of a registration verification code failed.");
-            return StatusCode(StatusCodes.Status502BadGateway, new
-            {
-                message = exception.Message,
-                smtpStatus = exception.SmtpStatusCode.ToString()
-            });
+            return StatusCode(StatusCodes.Status502BadGateway,
+                new { message = exception.Message, smtpStatus = exception.SmtpStatusCode.ToString() });
         }
         catch (HttpRequestException)
         {
@@ -441,7 +439,18 @@ public sealed class AuthController(
                 return View(model);
             }
 
-            await auth.CreateAccountAsync(model.Email, model.Password, model.Role, model.Department, cancellationToken);
+            var userId = await auth.CreateAccountAsync(model.Email, model.Password, model.Role, model.Department, cancellationToken);
+            await userSignupStore.RecordSignupAsync(
+                model.Email,
+                model.Role,
+                model.Department,
+                "self-service",
+                userId,
+                null,
+                null,
+                cancellationToken);
+            await auditLog.RecordAsync(new AuditLogEvent(null, model.Email, model.Role, model.Department,
+                "Account", "Registration completed", "Account", null, "A new account was registered with a verified email.", true), HttpContext);
             TempData["AuthSuccess"] = "Your account has been created. You can now log in.";
             return RedirectToRoute("LoginPage");
         }
@@ -467,6 +476,12 @@ public sealed class AuthController(
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Logout()
     {
+        await auditLog.RecordAsync(new AuditLogEvent(
+            Guid.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var userId) ? userId : null,
+            User.FindFirstValue(ClaimTypes.Email) ?? string.Empty,
+            User.FindFirstValue("account_type") ?? string.Empty,
+            User.FindFirstValue("department") ?? User.FindFirstValue("profile_department") ?? string.Empty,
+            "Authentication", "Sign-out", "Account", null, "Signed out.", true), HttpContext);
         await HttpContext.SignOutAsync("SupervisorCookie");
         return RedirectToRoute("LoginPage");
     }
@@ -476,23 +491,17 @@ public sealed class AuthController(
         Response.Headers["Cache-Control"] = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
     }
-
-    private bool IsAllowedReturnUrl(string? returnUrl, string accountType)
-    {
-        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))
-            return false;
-
-        var path = returnUrl.Split('?', '#')[0];
-        var allowedRoots = accountType switch
-        {
-            "Employee" => new[] { "/madison88-tms-employeeform", "/madison88-tms-myforms", "/madison88-tms-formdetails", "/madison88-tms-editform" },
-            "Supervisor" or "Manager" => new[] { "/madison88-tms-supervisorform", "/madison88-tms-managerform", "/madison88-tms-myforms", "/madison88-tms-employeeforms", "/madison88-tms-employeeforms-pdf", "/madison88-tms-employeeforms-excel", "/madison88-tms-formdetails", "/madison88-tms-editform" },
-            _ => []
-        };
-
-        return allowedRoots.Any(root => path.Equals(root, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(root + "/", StringComparison.OrdinalIgnoreCase));
-    }
+    private bool IsAllowedReturnUrl(string? returnUrl, string accountType)    {        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))            return false;        var path = returnUrl.Split('?', '#')[0];        return accountType switch        {            "Employee" => path.Equals("/madison88-tms-employeeform", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-myforms", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-formdetails", StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith("/madison88-tms/editform/", StringComparison.OrdinalIgnoreCase),            "Supervisor" or "Manager" => path.Equals("/madison88-tms-supervisorform", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-managerform", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-myforms", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-employeeforms", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-employeeforms-pdf", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-employeeforms-excel", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/madison88-tms-formdetails", StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith("/madison88-tms/editform/", StringComparison.OrdinalIgnoreCase),            "Admin" => path.Equals("/madison88-tms-admin", StringComparison.OrdinalIgnoreCase),            _ => false        };    }
 }
 
 public sealed class RegistrationCodeRequest
@@ -501,4 +510,4 @@ public sealed class RegistrationCodeRequest
     [System.ComponentModel.DataAnnotations.EmailAddress]
     [System.ComponentModel.DataAnnotations.StringLength(254)]
     public string Email { get; set; } = string.Empty;
-}
+}

@@ -1,0 +1,224 @@
+@model SupervisorValidation.Models.AdminEmployeesViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Employees";
+}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Employees | Madison88 Admin</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+
+<body>
+    <partial name="_RoleAccountMenu" />
+    <main class="records-page admin-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
+                <h1>Employee Directory</h1>
+                <p>All registered employees with their submitted data, filterable by department.</p>
+            </div>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+                <nav class="records-nav" aria-label="Employee exports">
+                    <a class="button button-primary" asp-route="AdminExportEmployees">Export All To Excel</a>
+                    @if (!string.IsNullOrWhiteSpace(Model.Department))
+                    {
+                        <a class="button button-secondary" asp-route="AdminExportDepartment"
+                           asp-route-department="@Model.Department">Export @Model.Department</a>
+                    }
+                </nav>
+            </div>
+        </header>
+
+        <partial name="_AdminNav" />
+
+        @if (Model.DataWarning is string dataWarning)
+        {
+            <p class="admin-notice" role="alert">@dataWarning</p>
+        }
+        @if (TempData["AdminEmployeeNotice"] is string accountNotice)
+        {
+            <p class="records-alert records-alert-success" role="status">@accountNotice</p>
+        }
+        @if (TempData["AdminEmployeeError"] is string accountError)
+        {
+            <p class="records-alert records-alert-error" role="alert">@accountError</p>
+        }
+
+        <section class="records-card">
+            <h2>Add employee account</h2>
+            <p class="admin-form-hint">Create an account with only an email, department, role, and password. No verification
+                code is needed and the employee can sign in immediately.</p>
+            <form asp-route="AdminCreateEmployee" method="post">
+                @Html.AntiForgeryToken()
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <label for="newEmployeeEmail">Email</label>
+                        <input id="newEmployeeEmail" type="email" name="Email" maxlength="254" required
+                               placeholder="employee@madison88.com" autocomplete="off" />
+                    </div>
+                    <div class="field">
+                        <label for="newEmployeeDepartment">Department</label>
+                        <select id="newEmployeeDepartment" name="Department" required>
+                            <option value="">Choose department</option>
+                            @foreach (var department in Model.Departments)
+                            {
+                                <option value="@department">@department</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="newEmployeeRole">Role</label>
+                        <select id="newEmployeeRole" name="Role" required>
+                            @foreach (var role in Model.Roles)
+                            {
+                                <option value="@role">@role</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="newEmployeePassword">Password</label>
+                        <input id="newEmployeePassword" type="password" name="Password" minlength="8" required
+                               autocomplete="new-password" placeholder="At least 8 characters" />
+                    </div>
+                    <div class="field">
+                        <label for="newEmployeeConfirmPassword">Confirm password</label>
+                        <input id="newEmployeeConfirmPassword" type="password" name="ConfirmPassword" minlength="8"
+                               required autocomplete="new-password" placeholder="Repeat the password" />
+                    </div>
+                </div>
+                <button class="button button-primary" type="submit">Create account</button>
+            </form>
+        </section>
+
+        <section class="records-card">
+            <h2>Filter employees</h2>
+            <form class="admin-filters" asp-route="AdminEmployeesPage" method="get">
+                <div class="field">
+                    <label for="departmentFilter">Department</label>
+                    <select id="departmentFilter" name="department">
+                        <option value="">All departments</option>
+                        @foreach (var department in Model.Departments)
+                        {
+                            <option value="@department" selected="@(string.Equals(department, Model.Department, StringComparison.OrdinalIgnoreCase))">@department</option>
+                        }
+                    </select>
+                </div>
+                <div class="field">
+                    <label for="employeeSearch">Search</label>
+                    <input id="employeeSearch" type="search" name="q" value="@Model.Query"
+                           placeholder="Name, email, position" autocomplete="off" />
+                </div>
+                <button class="button button-primary" type="submit">Apply</button>
+                @if (!string.IsNullOrWhiteSpace(Model.Department) || !string.IsNullOrWhiteSpace(Model.Query))
+                {
+                    <a class="button button-secondary" asp-route="AdminEmployeesPage">Clear</a>
+                }
+            </form>
+            <p class="admin-muted">@Model.Rows.Count employee(s) shown ·
+                @Model.LoadedSubmissions of @Model.TotalSubmissions response(s) in scope</p>
+        </section>
+
+        <section class="records-card">
+            <h2>Registered employees</h2>
+            @if (Model.Rows.Count == 0)
+            {
+                <p class="records-empty">No employee accounts match this filter.</p>
+            }
+            else
+            {
+                <div class="records-table-wrap">
+                    <table class="records-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Employee</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Department</th>
+                                <th scope="col">Position</th>
+                                <th scope="col">Responses</th>
+                                <th scope="col">Last submission</th>
+                                <th scope="col">Last sign-in</th>
+                                <th scope="col">Department data</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var row in Model.Rows)
+                            {
+                                <tr>
+                                    <th scope="row">@row.Name</th>
+                                    <td>@row.Email</td>
+                                    <td><span class="admin-badge">@(string.IsNullOrWhiteSpace(row.Department) ? "Unassigned" : row.Department)</span></td>
+                                    <td>@(string.IsNullOrWhiteSpace(row.Position) ? "—" : row.Position)</td>
+                                    <td class="admin-score">@row.SubmissionCount</td>
+                                    <td>@(row.LastSubmissionAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
+                                    <td>@(row.LastSignInAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
+                                    <td class="admin-table-actions">
+                                        @if (!string.IsNullOrWhiteSpace(row.Department))
+                                        {
+                                            <a class="admin-badge" asp-route="AdminExportDepartment"
+                                               asp-route-department="@row.Department">Excel</a>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+
+        <section class="records-card">
+            <h2>Accounts created by administrators</h2>
+            @if (Model.CreatedAccountsWarning is string createdWarning)
+            {
+                <p class="admin-notice" role="status">@createdWarning</p>
+            }
+            @if (Model.CreatedAccounts.Count == 0)
+            {
+                <p class="records-empty">No accounts have been created from this workspace yet.</p>
+            }
+            else
+            {
+                <div class="records-table-wrap">
+                    <table class="records-table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Created</th>
+                                <th scope="col">Email</th>
+                                <th scope="col">Role</th>
+                                <th scope="col">Department</th>
+                                <th scope="col">Created by</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var account in Model.CreatedAccounts)
+                            {
+                                <tr>
+                                    <td>@account.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
+                                    <td>@account.Email</td>
+                                    <td><span class="admin-badge">@account.Role</span></td>
+                                    <td>@account.Department</td>
+                                    <td class="admin-muted">@(string.IsNullOrWhiteSpace(account.CreatedBy) ? "—" : account.CreatedBy)</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            }
+        </section>
+    </main>
+
+    <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+    <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
+    <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+</body>
+
+</html>

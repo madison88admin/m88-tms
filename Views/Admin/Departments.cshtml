@@ -1,0 +1,77 @@
+@model SupervisorValidation.Models.AdminDepartmentsViewModel
+@{
+    Layout = null;
+    ViewData["Title"] = "Department Reports";
+}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Department Reports | Madison88 Admin</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+
+<body>
+    <partial name="_RoleAccountMenu" />
+    <main class="records-page admin-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
+                <h1>Department Reports</h1>
+                <p>Submission volume, task timing, and delay exposure for every department.</p>
+            </div>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+                <nav class="records-nav" aria-label="Department exports">
+                    <a class="button button-primary" asp-route="AdminExportEmployees">Export All Departments</a>
+                </nav>
+            </div>
+        </header>
+
+        <partial name="_AdminNav" />
+
+        @if (Model.DataWarning is string dataWarning)
+        {
+            <p class="admin-notice" role="alert">@dataWarning</p>
+        }
+
+        <p class="admin-muted">@Model.TotalResponses employee response(s) across @Model.Departments.Count
+            department(s).</p>
+
+        <section class="admin-stat-grid" aria-label="Department statistics">
+            @foreach (var department in Model.Departments)
+            {
+                <article class="admin-stat">
+                    <p class="admin-stat-label">@department.Department</p>
+                    <p class="admin-stat-value">@department.ResponseCount<span
+                            style="font-size:14px;color:var(--muted)"> responses</span></p>
+                        <p class="admin-stat-hint">
+                            @department.Employees employee(s) · avg @department.AverageActiveMinutes.ToString("0.#") min
+                            active · @department.AverageWaitingMinutes.ToString("0.#") min waiting
+                        </p>
+                        <p class="admin-stat-hint">
+                            Delay rate @department.DelayRate.ToString("0.#")% ·
+                            @(department.LastSubmissionAt?.ToLocalTime().ToString("yyyy-MM-dd") ?? "no submissions")
+                        </p>
+                        <div class="admin-actions" style="margin-top:10px">
+                            <a class="admin-badge" asp-route="AdminExportDepartment"
+                               asp-route-department="@department.Department">Excel</a>
+                            <a class="admin-badge" asp-route="AdminEmployeesPage"
+                               asp-route-department="@department.Department">Employees</a>
+                        </div>
+                    </article>
+                }
+            </section>
+        </main>
+
+        <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+        <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
+        <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+    </body>
+
+</html>

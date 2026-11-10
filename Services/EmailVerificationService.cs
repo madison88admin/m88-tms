@@ -63,12 +63,14 @@ public sealed class EmailVerificationService(
 
         _supabaseSmptPassword = configuration["Supabase:SmtpPassword"];
 
-        // Brevo SMTP settings: host/port have safe defaults, credentials come from configuration
-        _brevoSmptHost = configuration["Brevo:SmtpHost"] ?? "smtp-relay.brevo.com";
+        // Brevo SMTP settings. The relay host and port have safe defaults, but Brevo is only
+        // selected when its own credentials are present, so a leftover Gmail mailbox can never
+        // be authenticated against the Brevo relay.
+        _brevoSmptHost = configuration["Brevo:SmtpHost"];
 
-        _brevoSmptPort = !string.IsNullOrWhiteSpace(configuration["Brevo:SmtpHost"])
-            ? int.TryParse(configuration["Brevo:SmtpPort"], out var brevoPort) ? brevoPort : (int?)null
-            : 587;
+        _brevoSmptPort = int.TryParse(configuration["Brevo:SmtpPort"], out var brevoPort)
+            ? brevoPort
+            : (int?)null;
 
         _brevoSmptEmail = configuration["Brevo:SmtpEmail"];
 
@@ -84,6 +86,17 @@ public sealed class EmailVerificationService(
         _provider.Equals("Microsoft365", StringComparison.OrdinalIgnoreCase)
         || _provider.Equals("Office365", StringComparison.OrdinalIgnoreCase)
         || _provider.Equals("M365", StringComparison.OrdinalIgnoreCase);
+
+    private bool BrevoRequested =>
+        _provider.Equals("Brevo", StringComparison.OrdinalIgnoreCase);
+
+    private bool BrevoConfigured =>
+        !string.IsNullOrWhiteSpace(_brevoSmptEmail)
+        && !string.IsNullOrWhiteSpace(_brevoSmptPassword);
+
+    // Brevo is used when it is requested explicitly, or automatically once its credentials exist.
+    private bool UsesBrevo =>
+        BrevoRequested || (string.IsNullOrWhiteSpace(_provider) && BrevoConfigured);
 
     public async Task SendCodeAsync(
         string email,
@@ -319,10 +332,13 @@ public sealed class EmailVerificationService(
 
     private void EnsureOtpConfigured()
     {
-        bool hasBrevoSmtp = !string.IsNullOrWhiteSpace(_brevoSmptHost)
-            && !string.IsNullOrWhiteSpace(_brevoSmptEmail)
-            && !string.IsNullOrWhiteSpace(_brevoSmptLogin)
-            && !string.IsNullOrWhiteSpace(_brevoSmptPassword);
+        if (BrevoRequested && !BrevoConfigured)
+            throw new InvalidOperationException(
+                "Email:Provider is set to Brevo, but Brevo:SmtpEmail and Brevo:SmtpPassword are missing. " +
+                "Add the Brevo__SmtpEmail, Brevo__SmtpPassword, Brevo__SmtpLogin, Brevo__SmtpHost and Brevo__SmtpPort " +
+                "environment variables on the server, then restart the application.");
+
+        bool hasBrevoSmtp = UsesBrevo && BrevoConfigured;
         bool hasSupabaseSmtp = !string.IsNullOrWhiteSpace(_supabaseSmptHost) && !string.IsNullOrWhiteSpace(_supabaseSmptEmail);
         bool hasAppSmtp = !string.IsNullOrWhiteSpace(_email.Email) && !string.IsNullOrWhiteSpace(_email.Password);
 
@@ -370,17 +386,25 @@ public sealed class EmailVerificationService(
         }
         else
         {
-            smtpHost = !string.IsNullOrWhiteSpace(_brevoSmptHost) ? _brevoSmptHost
+            var useBrevo = UsesBrevo && BrevoConfigured;
+
+            smtpHost = useBrevo
+                ? (_brevoSmptHost ?? "smtp-relay.brevo.com")
                 : !string.IsNullOrWhiteSpace(_supabaseSmptHost) ? _supabaseSmptHost
                 : _email.Host;
-            smtpPort = _brevoSmptPort ?? _supabaseSmptPort ?? _email.Port;
-            smtpUser = !string.IsNullOrWhiteSpace(_brevoSmptLogin) ? _brevoSmptLogin
+            smtpPort = useBrevo
+                ? (_brevoSmptPort ?? 587)
+                : _supabaseSmptPort ?? _email.Port;
+            smtpUser = useBrevo
+                ? (_brevoSmptLogin ?? _brevoSmptEmail!)
                 : !string.IsNullOrWhiteSpace(_supabaseSmptEmail) ? _supabaseSmptEmail
                 : _email.Email;
-            fromAddress = !string.IsNullOrWhiteSpace(_brevoSmptEmail) ? _brevoSmptEmail
+            fromAddress = useBrevo
+                ? _brevoSmptEmail!
                 : !string.IsNullOrWhiteSpace(_supabaseSmptEmail) ? _supabaseSmptEmail
                 : _email.Email;
-            smtpPass = !string.IsNullOrWhiteSpace(_brevoSmptPassword) ? _brevoSmptPassword
+            smtpPass = useBrevo
+                ? _brevoSmptPassword!
                 : !string.IsNullOrWhiteSpace(_supabaseSmptPassword) ? _supabaseSmptPassword
                 : _email.Password;
         }
