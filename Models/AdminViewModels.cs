@@ -48,6 +48,12 @@ public sealed class AdminDashboardViewModel
     public IReadOnlyList<AdminChartBarViewModel> DailyVolume { get; init; } = [];
     public IReadOnlyList<AdminActivityItemViewModel> RecentSubmissions { get; init; } = [];
     public IReadOnlyList<AuditLogEntry> RecentAudit { get; init; } = [];
+    public int AuditPage { get; init; } = 1;
+    public int AuditPageSize { get; init; } = 5;
+    public int AuditTotal { get; init; }
+    public int AuditPageCount => AuditPageSize <= 0
+        ? 1
+        : Math.Max(1, (int)Math.Ceiling(AuditTotal / (double)AuditPageSize));
     public bool AuditConfigured { get; init; }
     public string? AuditWarning { get; init; }
     public string? DataWarning { get; init; }
@@ -153,7 +159,7 @@ public sealed class AdminAuditViewModel
     public IReadOnlyList<AuditLogEntry> Entries { get; init; } = [];
     public int Total { get; init; }
     public int Page { get; init; } = 1;
-    public int PageSize { get; init; } = 50;
+    public int PageSize { get; init; } = 5;
     public string Email { get; init; } = string.Empty;
     public string Action { get; init; } = string.Empty;
     public string Category { get; init; } = string.Empty;

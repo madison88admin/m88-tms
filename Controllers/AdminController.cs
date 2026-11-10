@@ -17,11 +17,14 @@ public sealed class AdminController(
     IAdminAccountStore adminAccounts,
     ILogger<AdminController> logger) : Controller
 {
-    private const int AuditPageSize = 50;
+    private const int AuditPageSize = 5;
+    private const int DashboardAuditPageSize = 5;
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     [HttpGet("/madison88-tms-admin", Name = "AdminDashboardPage")]
-    public async Task<IActionResult> Dashboard(CancellationToken cancellationToken)
+    public async Task<IActionResult> Dashboard(
+        [FromQuery] int auditPage = 1,
+        CancellationToken cancellationToken = default)
     {
         // Storage availability is tracked per request scope, so confirm it before
         // deciding whether the dashboard can show the recent audit entries.
@@ -63,6 +66,18 @@ public sealed class AdminController(
             })
             .ToArray();
         var dailyPeak = Math.Max(1, dailyVolume.Max(item => item.Count));
+
+        var dashboardAuditPage = Math.Max(1, auditPage);
+        IReadOnlyList<AuditLogEntry> recentAudit = [];
+        var recentAuditTotal = 0;
+        if (audit.IsConfigured && audit.IsAvailable)
+        {
+            var auditResult = await audit.SearchAsync(
+                new AuditLogQuery(Page: dashboardAuditPage, PageSize: DashboardAuditPageSize),
+                cancellationToken);
+            recentAudit = auditResult.Entries;
+            recentAuditTotal = auditResult.Total;
+        }
 
         var model = new AdminDashboardViewModel
         {
@@ -113,9 +128,10 @@ public sealed class AdminController(
                     OccurredAt = record.CreatedAt
                 })
                 .ToArray(),
-            RecentAudit = audit.IsConfigured && audit.IsAvailable
-                ? (await audit.SearchAsync(new AuditLogQuery(PageSize: 8), cancellationToken)).Entries
-                : [],
+            RecentAudit = recentAudit,
+            AuditPage = dashboardAuditPage,
+            AuditPageSize = DashboardAuditPageSize,
+            AuditTotal = recentAuditTotal,
             AuditConfigured = audit.IsConfigured && audit.IsAvailable,
             AuditWarning = audit.ConfigurationWarning ?? audit.AvailabilityWarning,
             DataWarning = data.Warning
