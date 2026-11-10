@@ -78,11 +78,20 @@ public sealed class AuditLogService : IAuditLogService
         ILogger<AuditLogService> logger)
     {
         _logger = logger;
-        var rawConnectionString = configuration["Audit:ConnectionString"]?.Trim() is { Length: > 0 } configured
-            ? configured
-            : configuration.GetConnectionString("DefaultConnection")?.Trim() ?? string.Empty;
-        _connectionString = WithShortTimeouts(rawConnectionString);
         _rest = new SupabaseRestStore(httpFactory, supabaseOptions);
+
+        // Supabase projects are reachable through PostgREST from hosts that do not
+        // have IPv6 or direct PostgreSQL access. Use an explicitly supplied audit
+        // connection only when one exists; otherwise prefer the already configured
+        // Supabase REST credentials over the generic EF connection string.
+        var explicitAuditConnection = configuration["Audit:ConnectionString"]?.Trim();
+        var rawConnectionString = !string.IsNullOrWhiteSpace(explicitAuditConnection)
+            ? explicitAuditConnection
+            : !_rest.IsConfigured
+                ? configuration.GetConnectionString("DefaultConnection")?.Trim() ?? string.Empty
+                : string.Empty;
+
+        _connectionString = WithShortTimeouts(rawConnectionString);
         _useSupabase = string.IsNullOrWhiteSpace(_connectionString) && _rest.IsConfigured;
     }
 

@@ -45,24 +45,20 @@ button, input, select, textarea { font: inherit; }
 
 .m88-page-brand {
     display: flex;
+    height: 42px;
+    align-items: center;
     justify-content: flex-end;
     margin: 0 0 8px;
+    overflow: hidden;
 }
 .m88-page-brand img {
     display: block;
     width: clamp(120px, 14vw, 165px);
     max-width: 42vw;
-    height: auto;
+    height: 42px;
+    object-fit: cover;
+    object-position: center;
 }
-/* Light theme uses the dark-blue logo, dark theme uses the white logo. */
-.m88-page-brand .m88-logo-dark { display: none; }
-html[data-theme="dark"] .m88-page-brand .m88-logo-light { display: none; }
-html[data-theme="dark"] .m88-page-brand .m88-logo-dark { display: block; }
-@media (prefers-color-scheme: dark) {
-    html:not([data-theme]) .m88-page-brand .m88-logo-light { display: none; }
-    html:not([data-theme]) .m88-page-brand .m88-logo-dark { display: block; }
-}
-
 .page-shell {
     width: min(1280px, calc(100% - 48px));
     margin: 38px auto 64px;

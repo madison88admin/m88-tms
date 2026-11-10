@@ -18,8 +18,8 @@ tr th, tr td { border: 1px solid #e6e6e6; }
 tr th { background-color: #f5f5f5; }
 body { margin: 0; min-width: 0; overflow-x: hidden; background: #f1f4f7; color: var(--ink); font: 14px/1.5 "Segoe UI", Arial, sans-serif; }
 button, input, select, textarea { font: inherit; }
-.m88-page-brand { display: flex; justify-content: flex-end; margin: 0 0 8px; }
-.m88-page-brand img { display: block; width: clamp(120px, 14vw, 165px); max-width: 42vw; height: auto; }
+.m88-page-brand { display: flex; height: 42px; align-items: center; justify-content: flex-end; margin: 0 0 8px; overflow: hidden; }
+.m88-page-brand img { display: block; width: clamp(120px, 14vw, 165px); max-width: 42vw; height: 42px; object-fit: cover; object-position: center; }
 .employee-page { width: min(1280px, calc(100% - 48px)); margin: 38px auto 64px; }
 .page-header, .form-card, .form-footer { margin-bottom: 18px; padding: 24px; border: 1px solid var(--line); border-radius: 14px; background: #fff; box-shadow: 0 8px 26px rgba(21, 52, 78, .06); }
 .page-header { border-top: 4px solid var(--navy); padding: 26px 30px; }
@@ -31,7 +31,8 @@ h1 { margin: 0; font: 600 clamp(24px, 3vw, 34px)/1.2 Georgia, "Times New Roman",
 h2 { margin: 0; font-size: 20px; }
 .lead { margin: 9px 0 0; color: var(--muted); }
 .employee-header-actions { position: relative; display: flex; flex: 0 0 auto; flex-direction: column; align-items: flex-end; gap: 0; }
-.employee-header-actions .m88-page-brand { width: 100%; }
+.employee-header-actions .m88-page-brand { width: 100%; align-self: stretch; }
+.employee-header-nav { display: flex; align-items: center; gap: 9px; }
 .records-nav-link { display: inline-flex; min-height: 36px; align-items: center; border: 1px solid #cbd9e5; border-radius: 8px; padding: 0 12px; background: #f2f6fa; color: var(--navy); font-size: 12px; font-weight: 700; text-decoration: none; }
 .records-nav-link:hover { background: #e7eff6; }
 .notice-card { margin-top: 20px; padding: 16px 18px; border-left: 4px solid var(--blue); border-radius: 8px; background: #f6f9fc; }

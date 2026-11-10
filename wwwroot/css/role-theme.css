@@ -56,6 +56,15 @@ html[data-theme="dark"] {
     --role-step-hover: #2a4050;
 }
 
+/* Light theme uses the dark-blue logo, dark theme uses the white logo. */
+.m88-page-brand .m88-logo-dark { display: none; }
+html[data-theme="dark"] .m88-page-brand .m88-logo-light { display: none; }
+html[data-theme="dark"] .m88-page-brand .m88-logo-dark { display: block; }
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme]) .m88-page-brand .m88-logo-light { display: none; }
+    html:not([data-theme]) .m88-page-brand .m88-logo-dark { display: block; }
+}
+
 html[data-theme] body {
     background: var(--role-background);
     color: var(--ink);
