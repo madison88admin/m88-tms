@@ -17,7 +17,7 @@
 
 * { box-sizing: border-box; }
 
-a { color: #464feb; text-decoration: none; }
+a { color: #153b5b; text-decoration: none; }
 a:hover { text-decoration: underline; }
 button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
     outline: 3px solid rgba(70, 79, 235, .35);
