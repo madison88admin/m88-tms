@@ -51,7 +51,8 @@ public sealed class ValidationFormViewModel : IValidatableObject
                 "Production Planning Supervisor",
                 "Supply Chain Coordinator",
                 "Production Planner I",
-                "Supply Chain Assistant"
+                "Supply Chain Assistant",
+                "Planning Associate"
             ],
             ["Purchasing"] =
             [
