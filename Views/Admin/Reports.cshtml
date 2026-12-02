@@ -1,0 +1,154 @@
+@model SupervisorValidation.Models.AdminReportsViewModel
+@{
+    Layout = "_AdminLayout";
+    ViewData["Title"] = "Export Reports";
+    ViewData["Subtitle"] = "Export employee, supervisor and manager submissions, the employee directory and audit records.";
+}
+
+@if (Model.DataWarning is string dataWarning)
+{
+    <p class="admin-notice" role="alert">@dataWarning</p>
+}
+
+<section class="records-card">
+    <div class="admin-report-summary">
+        <p>
+            <strong>@Model.FormCount</strong> form submission(s) ·
+            <strong>@Model.EmployeeCount</strong> employee account(s) ·
+            <strong>@Model.DepartmentCount</strong> department(s)
+        </p>
+        <p class="admin-muted">
+            Excel downloads the raw rows. PDF opens a print-ready sheet — choose “Save as PDF” in the
+            print dialog, and turn off “Headers and footers” there for a clean file.
+        </p>
+    </div>
+</section>
+
+<section class="admin-report-grid">
+    <article class="admin-report-card">
+        <span class="admin-report-icon admin-report-icon-blue" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M6 3.5h8.5L19 8v12.5H6z" />
+                <path d="M14 3.5V8h4.5" />
+                <path d="M9 12.5h6M9 16h4" />
+            </svg>
+        </span>
+        <div class="admin-report-body">
+            <h2>Employee Forms</h2>
+            <p>Every employee time-and-motion submission with its activity log and end-of-day answers.</p>
+            <p class="admin-report-count">@Model.EmployeeFormCount submission(s)</p>
+            <div class="admin-report-actions">
+                <a class="admin-report-format admin-report-excel" asp-route="AdminReportExcel"
+                   asp-route-report="employee-forms">Excel</a>
+                <a class="admin-report-format admin-report-pdf" asp-route="AdminReportPrint"
+                   asp-route-report="employee-forms" target="_blank" rel="noopener">PDF</a>
+            </div>
+        </div>
+    </article>
+
+    <article class="admin-report-card">
+        <span class="admin-report-icon admin-report-icon-green" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <circle cx="9" cy="8" r="3.4" />
+                <path d="M3.5 20c0-3.2 2.5-5.4 5.5-5.4s5.5 2.2 5.5 5.4" />
+                <path d="M16.5 5.2a3.4 3.4 0 0 1 0 6.4" />
+                <path d="M18 14.9c1.7.7 2.8 2.3 2.8 4.4" />
+            </svg>
+        </span>
+        <div class="admin-report-body">
+            <h2>Supervisor Forms</h2>
+            <p>Role and process validation submitted by supervisors, one row per task and answer.</p>
+            <p class="admin-report-count">@Model.SupervisorFormCount submission(s)</p>
+            <div class="admin-report-actions">
+                <a class="admin-report-format admin-report-excel" asp-route="AdminReportExcel"
+                   asp-route-report="supervisor-forms">Excel</a>
+                <a class="admin-report-format admin-report-pdf" asp-route="AdminReportPrint"
+                   asp-route-report="supervisor-forms" target="_blank" rel="noopener">PDF</a>
+            </div>
+        </div>
+    </article>
+
+    <article class="admin-report-card">
+        <span class="admin-report-icon admin-report-icon-amber" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M12 3.5 20 7v5.4c0 4.3-3.2 7.3-8 8.1-4.8-.8-8-3.8-8-8.1V7z" />
+                <path d="M8.8 11.8 11 14l4.2-4.4" />
+            </svg>
+        </span>
+        <div class="admin-report-body">
+            <h2>Manager Forms</h2>
+            <p>Role and process validation submitted by managers, including team percentages and rework.</p>
+            <p class="admin-report-count">@Model.ManagerFormCount submission(s)</p>
+            <div class="admin-report-actions">
+                <a class="admin-report-format admin-report-excel" asp-route="AdminReportExcel"
+                   asp-route-report="manager-forms">Excel</a>
+                <a class="admin-report-format admin-report-pdf" asp-route="AdminReportPrint"
+                   asp-route-report="manager-forms" target="_blank" rel="noopener">PDF</a>
+            </div>
+        </div>
+    </article>
+
+    <article class="admin-report-card">
+        <span class="admin-report-icon admin-report-icon-teal" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <rect x="4" y="5" width="16" height="14.5" rx="2.5" />
+                <circle cx="9.5" cy="11" r="2.1" />
+                <path d="M6.6 16.2c.5-1.7 1.6-2.7 2.9-2.7s2.4 1 2.9 2.7" />
+                <path d="M14.5 10.2h3M14.5 13.2h3" />
+            </svg>
+        </span>
+        <div class="admin-report-body">
+            <h2>Employee Directory</h2>
+            <p>Registered employee accounts with department, position, response counts and sign-in history.</p>
+            <p class="admin-report-count">@Model.EmployeeCount account(s)</p>
+            <div class="admin-report-actions">
+                <a class="admin-report-format admin-report-excel" asp-route="AdminReportExcel"
+                   asp-route-report="employee-directory">Excel</a>
+                <a class="admin-report-format admin-report-pdf" asp-route="AdminReportPrint"
+                   asp-route-report="employee-directory" target="_blank" rel="noopener">PDF</a>
+            </div>
+        </div>
+    </article>
+
+    <article class="admin-report-card">
+        <span class="admin-report-icon admin-report-icon-purple" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M4 20V6.5L12 3l8 3.5V20" />
+                <path d="M4 20h16" />
+                <path d="M9.5 20v-5.5h5V20" />
+                <path d="M9.5 9.5h1.2M13.3 9.5h1.2" />
+            </svg>
+        </span>
+        <div class="admin-report-body">
+            <h2>Department Summary</h2>
+            <p>Responses, employees, average active and waiting time, and delay rate per department.</p>
+            <p class="admin-report-count">@Model.DepartmentCount department(s)</p>
+            <div class="admin-report-actions">
+                <a class="admin-report-format admin-report-excel" asp-route="AdminReportExcel"
+                   asp-route-report="department-summary">Excel</a>
+                <a class="admin-report-format admin-report-pdf" asp-route="AdminReportPrint"
+                   asp-route-report="department-summary" target="_blank" rel="noopener">PDF</a>
+            </div>
+        </div>
+    </article>
+
+    <article class="admin-report-card">
+        <span class="admin-report-icon admin-report-icon-slate" aria-hidden="true">
+            <svg viewBox="0 0 24 24">
+                <path d="M5 4.5h14v15H5z" />
+                <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+            </svg>
+        </span>
+        <div class="admin-report-body">
+            <h2>Audit Log</h2>
+            <p>Sign-in, form, admin and export activity with user, IP address and result.</p>
+            <p class="admin-report-count">Up to 5,000 recent entries</p>
+            <div class="admin-report-actions">
+                <a class="admin-report-format admin-report-excel" asp-route="AdminReportExcel"
+                   asp-route-report="audit-log">Excel</a>
+                <a class="admin-report-format admin-report-pdf" asp-route="AdminReportPrint"
+                   asp-route-report="audit-log" target="_blank" rel="noopener">PDF</a>
+            </div>
+        </div>
+    </article>
+</section>
