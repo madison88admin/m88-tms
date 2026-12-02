@@ -5,8 +5,9 @@
     <a asp-route="AdminDashboardPage" aria-current="@(currentAction == "Dashboard" ? "page" : null)">Dashboard</a>
     <a asp-route="AdminEmployeesPage" aria-current="@(currentAction == "Employees" ? "page" : null)">Employees</a>
     <a asp-route="AdminDepartmentsPage" aria-current="@(currentAction == "Departments" ? "page" : null)">Department Reports</a>
-    <a asp-route="AdminAuditPage" aria-current="@(currentAction == "Audit" ? "page" : null)">Audit Log</a>
+    <p class="admin-nav-heading">Administration</p>
     <a asp-route="AdminSettingsPage" aria-current="@(currentAction == "Settings" ? "page" : null)">Settings</a>
     <a asp-route="AdminUserMaintenancePage" aria-current="@(currentAction == "UserMaintenance" ? "page" : null)">User Maintenance</a>
+    <a asp-route="AdminAuditPage" aria-current="@(currentAction == "Audit" ? "page" : null)">Audit Log</a>
 </nav>
-<script src="~/js/admin-theme.js" asp-append-version="true"></script>
+<script src="~/js/admin-theme.js" asp-append-version="true"></script>
