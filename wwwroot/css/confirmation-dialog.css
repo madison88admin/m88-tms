@@ -1,0 +1,83 @@
+/* Shared confirmation dialog, used by wwwroot/js/confirmation-dialog.js on every page. */
+
+.confirmation-dialog {
+    width: min(600px, calc(100% - 32px));
+    max-width: none;
+    padding: 0;
+    border: 1px solid transparent;
+    border-radius: 18px;
+    background: var(--surface, #fff);
+    color: var(--ink, #2a3a4a);
+    box-shadow: 0 28px 90px rgba(15, 35, 52, .32);
+}
+
+.confirmation-dialog::backdrop {
+    background: rgba(15, 29, 42, .45);
+    backdrop-filter: blur(2px);
+}
+
+.confirmation-dialog-content {
+    padding: 34px 36px 30px;
+}
+
+.confirmation-dialog-title {
+    margin: 0;
+    color: var(--navy, #153b5b);
+    font: 700 30px/1.2 Georgia, "Times New Roman", serif;
+    letter-spacing: -.01em;
+}
+
+.confirmation-dialog-message {
+    margin: 16px 0 0;
+    color: var(--muted, #56677a);
+    font-size: 15px;
+    line-height: 1.6;
+}
+
+.confirmation-dialog-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-top: 30px;
+}
+
+.confirmation-dialog-cancel,
+.confirmation-dialog-confirm {
+    min-width: 128px;
+    min-height: 48px;
+    padding: 12px 22px;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 700;
+}
+
+/* Keep the card readable against the dark page without a hard white outline. */
+html[data-theme="dark"] .confirmation-dialog {
+    border-color: #33454f;
+    box-shadow: 0 30px 90px rgba(0, 0, 0, .55);
+}
+
+@media (prefers-color-scheme: dark) {
+    html:not([data-theme]) .confirmation-dialog {
+        border-color: #33454f;
+        box-shadow: 0 30px 90px rgba(0, 0, 0, .55);
+    }
+}
+
+@media (max-width: 480px) {
+    .confirmation-dialog-content {
+        padding: 24px 22px 22px;
+    }
+
+    .confirmation-dialog-title {
+        font-size: 24px;
+    }
+
+    .confirmation-dialog-actions {
+        flex-direction: column-reverse;
+    }
+
+    .confirmation-dialog-actions .button {
+        width: 100%;
+    }
+}

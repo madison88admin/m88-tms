@@ -341,6 +341,67 @@ public sealed class AdminController(
         return View(model);
     }
 
+    [HttpGet("/madison88-tms-admin/settings", Name = "AdminSettingsPage")]
+    public async Task<IActionResult> Settings(CancellationToken cancellationToken)
+    {
+        await AuditAsync("Admin", "Viewed admin settings", "Settings", null, null);
+        return View();
+    }
+
+    [HttpGet("/madison88-tms-admin/user-maintenance", Name = "AdminUserMaintenancePage")]
+    public async Task<IActionResult> UserMaintenance(CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var allAccounts = data.Accounts;
+        var model = new AdminUserMaintenanceViewModel
+        {
+            AllAccounts = allAccounts,
+            Query = string.Empty,
+            Page = 1,
+            PageSize = 20,
+            TotalCount = allAccounts.Count,
+            Roles = ["Executive", "Admin", "IT Staff", "Viewer"],
+            Regions = ["PH", "All"],
+            Rows = allAccounts.Select(account => new AdminUserRowViewModel
+            {
+                UserId = account.Id,
+                Email = account.Email,
+                Name = string.IsNullOrWhiteSpace(account.Department) ? account.Email.Split('@')[0] : account.Department,
+                AccountType = account.AccountType,
+                Role = account.AccountType,
+                Department = account.Department,
+                Region = account.Department,
+                Status = "Active",
+                Actions = account.Id.ToString()
+            }).ToArray()
+        };
+        await AuditAsync("Admin", "Viewed user maintenance", "Directory", null, $"{allAccounts.Count} user(s) displayed.");
+        return View(model);
+    }
+
+    [HttpGet("/madison88-tms-admin/reports", Name = "AdminReportsPage")]
+    public async Task<IActionResult> Reports(CancellationToken cancellationToken)
+    {
+        var data = await LoadAsync(cancellationToken);
+        var managerIds = data.Accounts
+            .Where(account => account.AccountType == "Manager")
+            .Select(account => account.Id)
+            .ToHashSet();
+        var model = new AdminReportsViewModel
+        {
+            EmployeeFormCount = data.EmployeeSubmissions.Count,
+            SupervisorFormCount = data.SupervisorSubmissions.Count(submission => !managerIds.Contains(submission.UserId)),
+            ManagerFormCount = data.SupervisorSubmissions.Count(submission => managerIds.Contains(submission.UserId)),
+            EmployeeCount = data.Accounts.Count(account => account.AccountType == "Employee"),
+            DepartmentCount = ValidationFormViewModel.DepartmentRoles.Keys.Count(),
+            DataWarning = data.Warning
+        };
+
+        await AuditAsync("Admin", "Viewed export reports", "Report", null,
+            $"{model.EmployeeFormCount + model.SupervisorFormCount + model.ManagerFormCount} form submission(s) available for export.");
+        return View(model);
+    }
+
     [HttpGet("/madison88-tms-admin/export/employees", Name = "AdminExportEmployees")]
     public async Task<IActionResult> ExportEmployees(
         [FromQuery] string? department,

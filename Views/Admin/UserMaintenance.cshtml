@@ -1,0 +1,137 @@
+@model SupervisorValidation.Models.AdminUserMaintenanceViewModel
+
+@{
+    Layout = null;
+    ViewData["Title"] = "User Maintenance";
+}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>User Maintenance | Madison88 Admin</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+
+<body>
+    <partial name="_RoleAccountMenu" />
+    <main class="records-page admin-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
+                <h1>User Maintenance</h1>
+                <p>Manage user accounts, roles, and region assignments.</p>
+            </div>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+            </div>
+        </header>
+
+        <partial name="_AdminNav" />
+
+        <section class="records-card">
+            <div class="admin-form-grid" style="margin-bottom: 16px;">
+                <div class="field">
+                    <label>All Roles</label>
+                    <select onchange="filterUsers(this.value)">
+                        <option value="">All Roles</option>
+                        <option value="Executive">Executive</option>
+                        <option value="Admin">Admin</option>
+                        <option value="IT Staff">IT Staff</option>
+                        <option value="Viewer">Viewer</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>All Regions</label>
+                    <select onchange="filterRegions(this.value)">
+                        <option value="">All Regions</option>
+                        <option value="PH">Philippines</option>
+                        <option value="">All</option>
+                    </select>
+                </div>
+                <div class="field">
+                    <label>Search</label>
+                    <input type="text" id="userSearch" placeholder="Search by name or email..." onkeyup="debounceSearch(this.value)" />
+                </div>
+                <div class="field">
+                    <button class="button button-primary" onclick="inviteUser()">Invite User</button>
+                </div>
+            </div>
+
+            <p class="admin-muted">Showing 1-8 of 8 users</p>
+
+            <div class="records-table-wrap">
+                <table class="records-table">
+                    <thead>
+                        <tr>
+                            <th scope="col">User</th>
+                            <th scope="col">Executive</th>
+                            <th scope="col">Admin</th>
+                            <th scope="col">IT Staff</th>
+                            <th scope="col">Viewer</th>
+                            <th scope="col">Regions</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var user in Model.Rows)
+                        {
+                            <tr>
+                                <td>
+                                    <strong>@user.Name</strong><br />
+                                    <span class="admin-muted">@user.Email</span>
+                                </td>
+                                <td>@user.Role</td>
+                                <td>@user.AccountType</td>
+                                <td>@user.Role</td>
+                                <td>@user.Role</td>
+                                <td>@user.Region</td>
+                                <td>@user.Status</td>
+                                <td>
+                                    <a class="admin-badge" asp-route="AdminUserMaintenancePage" asp-route-id="@user.UserId">Edit</a>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="admin-pagination">
+                <span>Previous</span>
+                <span>1</span>
+                <span class="disabled">Next</span>
+            </div>
+        </section>
+    </main>
+
+    <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+    <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
+    <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+    <script>
+        function filterUsers(role) {
+            console.log('Filter by role:', role);
+        }
+        function filterRegions(region) {
+            console.log('Filter by region:', region);
+        }
+        function debounceSearch(value) {
+            clearTimeout(window.userSearchTimer);
+            window.userSearchTimer = setTimeout(() => {
+                console.log('Search:', value);
+            }, 400);
+        }
+        function inviteUser() {
+            const email = prompt('Enter email address to invite:');
+            if (email) {
+                alert('Invitation sent to ' + email);
+            }
+        }
+    </script>
+</body>
+
+</html>

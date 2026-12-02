@@ -171,3 +171,28 @@ public sealed class AdminAuditViewModel
     public string? AuditWarning { get; init; }
     public int PageCount => PageSize <= 0 ? 1 : Math.Max(1, (int)Math.Ceiling(Total / (double)PageSize));
 }
+
+public sealed class AdminUserMaintenanceViewModel
+{
+    public string Query { get; set; } = string.Empty;
+    public int Page { get; set; } = 1;
+    public int PageSize { get; set; } = 20;
+    public int TotalCount { get; set; }
+    public IReadOnlyList<SupabaseAccountRecord> AllAccounts { get; set; } = [];
+    public IReadOnlyList<string> Roles { get; set; } = [];
+    public IReadOnlyList<string> Regions { get; set; } = [];
+    public IReadOnlyList<AdminUserRowViewModel> Rows { get; set; } = [];
+}
+
+public sealed class AdminUserRowViewModel
+{
+    public Guid UserId { get; init; }
+    public string Email { get; init; } = string.Empty;
+    public string Name { get; init; } = string.Empty;
+    public string AccountType { get; init; } = string.Empty;
+    public string Role { get; init; } = string.Empty;
+    public string Department { get; init; } = string.Empty;
+    public string Region { get; init; } = string.Empty;
+    public string Status { get; init; } = string.Empty;
+    public string Actions { get; set; } = string.Empty;
+}

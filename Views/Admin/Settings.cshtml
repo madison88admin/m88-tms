@@ -1,0 +1,173 @@
+@{
+    Layout = null;
+    ViewData["Title"] = "Settings";
+}
+<!doctype html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Settings | Madison88 Admin</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/admin.css" asp-append-version="true" />
+</head>
+
+<body>
+    <partial name="_RoleAccountMenu" />
+    <main class="records-page admin-page">
+        <header class="records-header">
+            <div>
+                <p class="eyebrow">ADMINISTRATOR WORKSPACE</p>
+                <h1>System Settings</h1>
+                <p>Manage users, role permissions, assignment rules, and asset categories.</p>
+            </div>
+            <div class="records-header-actions">
+                <partial name="_M88Logo" />
+            </div>
+        </header>
+
+        <partial name="_AdminNav" />
+
+        <section class="admin-split" aria-label="Settings panels">
+            <div class="records-card">
+                <h2>System Settings</h2>
+                <p class="admin-muted">Configure the core settings for your Madison88 administration portal.</p>
+
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <label for="assetCategories">IT Hardware Categories</label>
+                        <select id="assetCategories" class="admin-form-control">
+                            <option value="">Select a category</option>
+                            <option value="laptop">Laptop</option>
+                            <option value="desktop">Desktop</option>
+                            <option value="monitor">Monitor</option>
+                            <option value="printer">Printer</option>
+                            <option value="mobile-device">Mobile Device</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label for="assignmentRules">Assignment Rules</label>
+                        <select id="assignmentRules" class="admin-form-control">
+                            <option value="">Select a rule</option>
+                            <option value="auto-assign">Auto-assign based on role</option>
+                            <option value="manual-assign">Manual assignment</option>
+                            <option value="regional-assign">Assign by region</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="admin-actions">
+                    <button class="button button-primary" onclick="saveSystemSettings()">Save Settings</button>
+                </div>
+            </div>
+
+            <div class="records-card">
+                <h2>Permissions</h2>
+                <p class="admin-muted">Configure access permissions for different user roles.</p>
+
+                <h3>IT Staff Reports Access</h3>
+                <p class="admin-muted">Allow IT Staff to view and export reports (PDF/Excel)</p>
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <label><input type="radio" name="reportsAccess" value="enabled" checked /> Enabled</label>
+                        <span class="admin-form-hint">IT Staff can access Reports page, view all reports, and export data</span>
+                    </div>
+                    <div class="field">
+                        <label><input type="radio" name="reportsAccess" value="disabled" /> Disabled</label>
+                        <span class="admin-form-hint">Reports navigation hidden for IT Staff, access redirected to dashboard</span>
+                    </div>
+                </div>
+
+                <h3>IT Staff Import Access</h3>
+                <p class="admin-muted">Allow IT Staff to import assets and employees from CSV/Excel files</p>
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <label><input type="radio" name="importAccess" value="enabled" checked /> Enabled</label>
+                        <span class="admin-form-hint">IT Staff can see and use Import buttons in Assets and Employees pages</span>
+                    </div>
+                    <div class="field">
+                        <label><input type="radio" name="importAccess" value="disabled" /> Disabled</label>
+                        <span class="admin-form-hint">Import buttons hidden for IT Staff</span>
+                    </div>
+                </div>
+
+                <h3>IT Staff Audit Logs Access</h3>
+                <p class="admin-muted">Allow IT Staff to view the Audit Logs page</p>
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <label><input type="radio" name="auditLogsAccess" value="enabled" checked /> Enabled</label>
+                        <span class="admin-form-hint">IT Staff can access the Audit Logs page</span>
+                    </div>
+                    <div class="field">
+                        <label><input type="radio" name="auditLogsAccess" value="disabled" /> Disabled</label>
+                        <span class="admin-form-hint">Audit Logs navigation hidden for IT Staff, access redirected to dashboard</span>
+                    </div>
+                </div>
+
+                <hr class="admin-divider" />
+
+                <h3>Role Permissions</h3>
+                <p class="admin-muted">Configure access permissions for different user roles</p>
+
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <label>Reports Access</label>
+                        <select class="admin-form-control">
+                            <option value="">Select role</option>
+                            <option value="admin">Admin</option>
+                            <option value="it-staff">IT Staff</option>
+                            <option value="viewer">Viewer</option>
+                        </select>
+                    </div>
+                    <div class="field">
+                        <label>Import Access</label>
+                        <select class="admin-form-control">
+                            <option value="">Select role</option>
+                            <option value="admin">Admin</option>
+                            <option value="it-staff">IT Staff</option>
+                            <option value="viewer">Viewer</option>
+                        </select>
+                    </div>
+                </div>
+
+                <hr class="admin-divider" />
+
+                <h3>Permission Effects</h3>
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <p class="admin-form-hint"><strong>Reports Access Enabled:</strong> IT Staff can access Reports page, view all reports, and export data</p>
+                        <p class="admin-form-hint"><strong>Reports Access Disabled:</strong> Reports navigation hidden for IT Staff, access redirected to dashboard</p>
+                    </div>
+                    <div class="field">
+                        <p class="admin-form-hint"><strong>Import Access Enabled:</strong> IT Staff can see and use Import buttons in Assets and Employees pages</p>
+                        <p class="admin-form-hint"><strong>Import Access Disabled:</strong> Import buttons hidden for IT Staff</p>
+                    </div>
+                </div>
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <p class="admin-form-hint"><strong>Audit Logs Access Enabled:</strong> IT Staff can access the Audit Logs page</p>
+                        <p class="admin-form-hint"><strong>Audit Logs Access Disabled:</strong> Audit Logs navigation hidden for IT Staff, access redirected to dashboard</p>
+                    </div>
+                </div>
+
+                <div class="admin-form-grid">
+                    <div class="field">
+                        <p class="admin-form-hint"><strong>Note:</strong> Admins and Executives always have full access regardless of these settings</p>
+                    </div>
+                    <div class="field">
+                        <p class="admin-form-hint"><strong>Note:</strong> Viewers never have access regardless of these settings</p>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
+    <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
+    <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+</body>
+
+</html>
