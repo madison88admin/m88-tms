@@ -8,8 +8,8 @@ public sealed class ValidationFormViewModel : IValidatableObject
     [JsonIgnore]
     public Guid? SubmissionId { get; set; }
 
-    public static readonly IReadOnlyDictionary<string, string[]> DepartmentRoles =
-        new Dictionary<string, string[]>
+    private static readonly Dictionary<string, string[]> _departmentRoles =
+        new(StringComparer.OrdinalIgnoreCase)
         {
             ["Accounting"] =
             [
@@ -66,7 +66,9 @@ public sealed class ValidationFormViewModel : IValidatableObject
             ]
         };
 
-    public static readonly string[] Questions =
+    public static IReadOnlyDictionary<string, string[]> DepartmentRoles => _departmentRoles;
+
+    private static string[] _questions =
     [
         "Does the activity log reasonably reflect the work performed for the role? If not, identify the specific difference and the reason.",
         "Are there recurring tasks or activities not captured in the employee log? If yes, list them.",
@@ -76,8 +78,18 @@ public sealed class ValidationFormViewModel : IValidatableObject
         "What constraints should be considered before changing the process? (e.g., approvals, controls, compliance, customer requirements, data quality, system limitations.)"
     ];
 
-    private static readonly string[] Frequencies = ["Daily", "Weekly", "Monthly", "Quarterly"];
-    private static readonly string[] WaitingCauses =
+    private static string[] _frequencies =
+    [
+        "Daily",
+        "Weekly",
+        "Monthly",
+        "Quarterly",
+        "Per season (FS)",
+        "Per season (SS)",
+        "Semi-annual",
+        "Annually"
+    ];
+    private static string[] _waitingCauses =
     [
         "Approval",
         "Missing / Awaiting Information",
@@ -86,8 +98,41 @@ public sealed class ValidationFormViewModel : IValidatableObject
         "Other (Specify)",
         "None"
     ];
-    private static readonly string[] WorkModes = ["Manual", "System-assisted", "Both"];
-    private static readonly string[] BasisOptions = ["System Report", "Observed", "Estimate"];
+    private static string[] _workModes = ["Manual", "System-assisted", "Both"];
+    private static string[] _basisOptions = ["System Report", "Observed", "Estimate"];
+
+    public static string[] Questions => _questions;
+    public static string[] Frequencies => _frequencies;
+    public static string[] WaitingCauses => _waitingCauses;
+    public static string[] WorkModes => _workModes;
+    public static string[] BasisOptions => _basisOptions;
+
+    public static void ApplySettings(AdminSettingsDocument settings)
+    {
+        _departmentRoles.Clear();
+        foreach (var entry in settings.DepartmentPositions)
+        {
+            var department = entry.Key.Trim();
+            var positions = entry.Value
+                .Select(position => position.Trim())
+                .Where(position => position.Length > 0)
+                .Distinct(StringComparer.OrdinalIgnoreCase)
+                .ToArray();
+            if (department.Length > 0 && positions.Length > 0)
+                _departmentRoles[department] = positions;
+        }
+
+        _frequencies = NormalizeOptions(settings.Frequencies, _frequencies);
+        _workModes = NormalizeOptions(settings.WorkModes, _workModes);
+    }
+
+    private static string[] NormalizeOptions(IEnumerable<string> values, string[] fallback) =>
+        values.Select(value => value.Trim())
+            .Where(value => value.Length > 0)
+            .Distinct(StringComparer.OrdinalIgnoreCase)
+            .ToArray() is { Length: > 0 } normalized
+                ? normalized
+                : fallback;
 
     [Required]
     [StringLength(120)]
@@ -153,12 +198,12 @@ public sealed class ValidationFormViewModel : IValidatableObject
             var row = Rows[index];
             var prefix = $"{nameof(Rows)}[{index}].";
 
-            if (!Frequencies.Contains(row.Frequency))
+            if (!Frequencies.Contains(row.Frequency, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid task frequency.", [prefix + nameof(row.Frequency)]);
             }
 
-            if (!WaitingCauses.Contains(row.WaitingCause))
+            if (!WaitingCauses.Contains(row.WaitingCause, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid waiting cause.", [prefix + nameof(row.WaitingCause)]);
             }
@@ -168,17 +213,17 @@ public sealed class ValidationFormViewModel : IValidatableObject
                 yield return new ValidationResult("Specify the other waiting cause.", [prefix + nameof(row.OtherCause)]);
             }
 
-            if (!new[] { "Yes", "No" }.Contains(row.LogMatch))
+            if (!new[] { "Yes", "No" }.Contains(row.LogMatch, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select Yes or No.", [prefix + nameof(row.LogMatch)]);
             }
 
-            if (!WorkModes.Contains(row.WorkMode))
+            if (!WorkModes.Contains(row.WorkMode, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid work mode.", [prefix + nameof(row.WorkMode)]);
             }
 
-            if (!BasisOptions.Contains(row.Basis))
+            if (!BasisOptions.Contains(row.Basis, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid basis.", [prefix + nameof(row.Basis)]);
             }

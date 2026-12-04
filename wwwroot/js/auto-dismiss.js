@@ -6,6 +6,7 @@
     const SELECTOR = [
         ".auth-errors",
         ".auth-notice",
+        ".auth-status",
         ".records-alert",
         ".admin-notice",
         ".form-message",
@@ -25,39 +26,37 @@
 
     function hide(element) {
         if (!element.isConnected || element.hidden) return;
-        if (typeof element.animate !== "function") {
+
+        const finish = () => {
             element.hidden = true;
             element.dataset.autoDismissed = "true";
+        };
+
+        if (typeof element.animate !== "function") {
+            finish();
             return;
         }
+
         element
             .animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE, easing: "ease" })
-            .finished.then(() => {
-                element.hidden = true;
-                element.dataset.autoDismissed = "true";
-            })
-            .catch(() => {
-                element.hidden = true;
-                element.dataset.autoDismissed = "true";
-            });
+            .finished.then(finish)
+            .catch(finish);
     }
 
     function schedule(element) {
         if (element.dataset.autoDismiss === "off" || element.tagName === "DIALOG") return;
 
         const text = (element.textContent || "").trim();
-        if (!text) {
-            clearTimer(element);
-            return;
-        }
 
         // A message that we hid earlier is shown again when its text changes.
-        if (element.dataset.autoDismissed === "true" && element.hidden) {
+        if (text && element.hidden && element.dataset.autoDismissed === "true") {
             element.hidden = false;
             delete element.dataset.autoDismissed;
         }
 
         clearTimer(element);
+        if (element.hidden || !text) return;
+
         timers.set(element, window.setTimeout(() => hide(element), LIFETIME));
     }
 
@@ -67,12 +66,22 @@
         root.querySelectorAll(SELECTOR).forEach(schedule);
     }
 
-    document.addEventListener("DOMContentLoaded", () => {
+    function start() {
         scheduleTree(document.body);
 
         const observer = new MutationObserver((mutations) => {
             const touched = new Set();
             for (const mutation of mutations) {
+                // Showing a message (hidden removed) starts its countdown.
+                if (mutation.type === "attributes") {
+                    const shown = mutation.target.closest?.(SELECTOR);
+                    if (shown && !shown.hidden && !touched.has(shown)) {
+                        touched.add(shown);
+                        schedule(shown);
+                    }
+                    continue;
+                }
+
                 const node = mutation.target.nodeType === 1
                     ? mutation.target
                     : mutation.target.parentElement;
@@ -87,8 +96,20 @@
             }
         });
 
-        observer.observe(document.body, { childList: true, subtree: true, characterData: true });
-    });
+        observer.observe(document.body, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+            attributes: true,
+            attributeFilter: ["hidden"]
+        });
+    }
+
+    if (document.readyState === "loading") {
+        document.addEventListener("DOMContentLoaded", start, { once: true });
+    } else {
+        start();
+    }
 
     // Keep a message on screen while the reader is pointing at it or focused inside it.
     document.addEventListener("mouseover", (event) => {

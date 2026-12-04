@@ -9,6 +9,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>Employees | Madison88 Admin</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -17,6 +18,12 @@
 </head>
 
 <body>
+    @if (TempData["AdminReportEmpty"] is string emptyReportMessage)
+    {
+        <script>
+            window.addEventListener("load", () => window.alert(@Html.Raw(System.Text.Json.JsonSerializer.Serialize(emptyReportMessage))));
+        </script>
+    }
     <partial name="_RoleAccountMenu" />
     <main class="records-page admin-page">
         <header class="records-header">
@@ -27,14 +34,6 @@
             </div>
             <div class="records-header-actions">
                 <partial name="_M88Logo" />
-                <nav class="records-nav" aria-label="Employee exports">
-                    <a class="button button-primary" asp-route="AdminExportEmployees">Export All To Excel</a>
-                    @if (!string.IsNullOrWhiteSpace(Model.Department))
-                    {
-                        <a class="button button-secondary" asp-route="AdminExportDepartment"
-                           asp-route-department="@Model.Department">Export @Model.Department</a>
-                    }
-                </nav>
             </div>
         </header>
 
@@ -146,7 +145,6 @@
                                 <th scope="col">Responses</th>
                                 <th scope="col">Last submission</th>
                                 <th scope="col">Last sign-in</th>
-                                <th scope="col">Department data</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -160,17 +158,34 @@
                                     <td class="admin-score">@row.SubmissionCount</td>
                                     <td>@(row.LastSubmissionAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "—")</td>
                                     <td>@(row.LastSignInAt?.ToLocalTime().ToString("yyyy-MM-dd HH:mm") ?? "Never")</td>
-                                    <td class="admin-table-actions">
-                                        @if (!string.IsNullOrWhiteSpace(row.Department))
-                                        {
-                                            <a class="admin-badge" asp-route="AdminExportDepartment"
-                                               asp-route-department="@row.Department">Excel</a>
-                                        }
-                                    </td>
                                 </tr>
                             }
                         </tbody>
                     </table>
+                </div>
+                <div class="admin-pagination admin-pagination-lower-right">
+                    <span>Showing @((Model.Page - 1) * Model.PageSize + 1) –
+                        @Math.Min(Model.Page * Model.PageSize, Model.TotalRows) of @Model.TotalRows</span>
+                    <nav aria-label="Registered employee pagination">
+                        @if (Model.Page > 1)
+                        {
+                            <a asp-route="AdminEmployeesPage" asp-route-page="@(Model.Page - 1)"
+                               asp-route-department="@Model.Department" asp-route-q="@Model.Query">Previous</a>
+                        }
+                        else
+                        {
+                            <span class="disabled">Previous</span>
+                        }
+                        @if (Model.Page < Model.PageCount)
+                        {
+                            <a asp-route="AdminEmployeesPage" asp-route-page="@(Model.Page + 1)"
+                               asp-route-department="@Model.Department" asp-route-q="@Model.Query">Next</a>
+                        }
+                        else
+                        {
+                            <span class="disabled">Next</span>
+                        }
+                    </nav>
                 </div>
             }
         </section>
@@ -219,6 +234,7 @@
     <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
     <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
     <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+<script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
 </body>
 
 </html>

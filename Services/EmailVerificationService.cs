@@ -354,8 +354,8 @@ public sealed class EmailVerificationService(
         if (!hasSupabaseSmtp && _otp.SigningKey is { Length: < 32 })
             throw new InvalidOperationException("Otp:SigningKey must contain at least 32 bytes; configure it in User Secrets or environment variables.");
 
-        if (_otp.CodeLifetimeMinutes is < 5 or > 10)
-            throw new InvalidOperationException("Otp:CodeLifetimeMinutes must be between 5 and 10.");
+        if (_otp.CodeLifetimeMinutes != 5)
+            throw new InvalidOperationException("Otp:CodeLifetimeMinutes must be exactly 5 minutes.");
 
         if (_otp.MaximumAttempts is < 1 or > 10)
             throw new InvalidOperationException("Otp:MaximumAttempts must be between 1 and 10.");
@@ -428,7 +428,6 @@ public sealed class EmailVerificationService(
 
         var htmlView = AlternateView.CreateAlternateViewFromString(htmlBody, Encoding.UTF8, "text/html");
         var lightLogoPath = ResolveLogoPath("m88_logo.png");
-        var darkLogoPath = ResolveLogoPath("m88logo.png");
         if (lightLogoPath is not null)
         {
             var lightLogo = new LinkedResource(lightLogoPath, "image/png")
@@ -436,8 +435,10 @@ public sealed class EmailVerificationService(
                 ContentId = "madison88-logo-light",
                 TransferEncoding = TransferEncoding.Base64
             };
+            lightLogo.ContentType.Name = "madison88-logo-light.png";
             htmlView.LinkedResources.Add(lightLogo);
         }
+        var darkLogoPath = ResolveLogoPath("m88logo.png");
         if (darkLogoPath is not null)
         {
             var darkLogo = new LinkedResource(darkLogoPath, "image/png")
@@ -445,6 +446,7 @@ public sealed class EmailVerificationService(
                 ContentId = "madison88-logo-dark",
                 TransferEncoding = TransferEncoding.Base64
             };
+            darkLogo.ContentType.Name = "madison88-logo-dark.png";
             htmlView.LinkedResources.Add(darkLogo);
         }
         message.AlternateViews.Add(htmlView);
@@ -554,15 +556,15 @@ public sealed class EmailVerificationService(
             .email-footer-copy { color: #8a97a6 !important; }
             .email-footer-copyright { color: #a3aeba !important; }
             @media (prefers-color-scheme: dark) {
-              body, .email-bg { background-color: #565c61 !important; color: #f2f4f6 !important; }
+              body, .email-bg { background-color: #3c434a !important; color: #f2f4f6 !important; }
               .email-card { background-color: #272727 !important; border-color: #3a4b5b !important; }
               .logo-light { display: none !important; }
               .logo-dark { display: block !important; }
               .email-heading { color: #f2f4f6 !important; }
               .email-copy { color: #f0f2f4 !important; }
               .email-muted { color: #b8c4ce !important; }
-              .email-code-panel { background-color: #555b60 !important; border-color: #9eafbc !important; }
-              .email-code-label, .email-code-validity { color: #b8cbe0 !important; }
+              .email-code-panel { background-color: #333f4a !important; border-color: #7c8fa0 !important; }
+              .email-code-label, .email-code-validity { color: #d6e4f2 !important; }
               .email-code, .email-code-validity strong { color: #c4dcff !important; }
               .email-reminder { background-color: #5b5545 !important; border-left-color: #f0a900 !important; color: #f7dfae !important; }
               .email-reminder strong { color: #ffd36f !important; }
@@ -570,30 +572,30 @@ public sealed class EmailVerificationService(
               .email-footer-copy { color: #c2ccd5 !important; }
               .email-footer-copyright { color: #aab6c0 !important; }
             }
-            [data-ogsc] .email-bg { background-color: #565c61 !important; }
+            [data-ogsc] .email-bg { background-color: #3c434a !important; }
             [data-ogsc] .email-card { background-color: #272727 !important; border-color: #3a4b5b !important; }
             [data-ogsc] .logo-light { display: none !important; }
             [data-ogsc] .logo-dark { display: block !important; }
             [data-ogsc] .email-heading { color: #f2f4f6 !important; }
             [data-ogsc] .email-copy { color: #f0f2f4 !important; }
             [data-ogsc] .email-muted { color: #b8c4ce !important; }
-            [data-ogsc] .email-code-panel { background-color: #555b60 !important; border-color: #9eafbc !important; }
-            [data-ogsc] .email-code-label, [data-ogsc] .email-code-validity { color: #b8cbe0 !important; }
+            [data-ogsc] .email-code-panel { background-color: #333f4a !important; border-color: #7c8fa0 !important; }
+            [data-ogsc] .email-code-label, [data-ogsc] .email-code-validity { color: #d6e4f2 !important; }
             [data-ogsc] .email-code, [data-ogsc] .email-code-validity strong { color: #c4dcff !important; }
             [data-ogsc] .email-reminder { background-color: #5b5545 !important; border-left-color: #f0a900 !important; color: #f7dfae !important; }
             [data-ogsc] .email-reminder strong { color: #ffd36f !important; }
             [data-ogsc] .email-footer { background-color: #30383f !important; border-top-color: #52606b !important; }
             [data-ogsc] .email-footer-copy { color: #c2ccd5 !important; }
             [data-ogsc] .email-footer-copyright { color: #aab6c0 !important; }
-            u + .body .email-bg { background-color: #565c61 !important; }
+            u + .body .email-bg { background-color: #3c434a !important; }
             u + .body .email-card { background-color: #272727 !important; border-color: #3a4b5b !important; }
             u + .body .logo-light { display: none !important; }
             u + .body .logo-dark { display: block !important; }
             u + .body .email-heading { color: #f2f4f6 !important; }
             u + .body .email-copy { color: #f0f2f4 !important; }
             u + .body .email-muted { color: #b8c4ce !important; }
-            u + .body .email-code-panel { background-color: #555b60 !important; border-color: #9eafbc !important; }
-            u + .body .email-code-label, u + .body .email-code-validity { color: #b8cbe0 !important; }
+            u + .body .email-code-panel { background-color: #333f4a !important; border-color: #7c8fa0 !important; }
+            u + .body .email-code-label, u + .body .email-code-validity { color: #d6e4f2 !important; }
             u + .body .email-code, u + .body .email-code-validity strong { color: #c4dcff !important; }
             u + .body .email-reminder { background-color: #5b5545 !important; border-left-color: #f0a900 !important; color: #f7dfae !important; }
             u + .body .email-reminder strong { color: #ffd36f !important; }
@@ -655,7 +657,6 @@ public sealed class EmailVerificationService(
             </tr>
             <tr>
             <td class="card-foot" style="padding:0 32px 26px 32px;">
-            <p class="email-muted" style="margin:20px 0 0 0;font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:13px;line-height:1.6;color:#7a8b9e;">Didn't receive the code? Check your spam or junk folder, then request a new one.</p>
             </td>
             </tr>
             <tr>

@@ -120,8 +120,11 @@ builder.Services.AddHttpClient<ISupabaseAuthService, SupabaseAuthService>();
 builder.Services.AddHttpClient<IValidationSubmissionService, SupabaseValidationSubmissionService>();
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAdminAccountStore, AdminAccountStore>();
+builder.Services.AddScoped<IAccountAccessGuard, AccountAccessGuard>();
+builder.Services.AddSingleton<IAdminSettingsStore, AdminSettingsStore>();
 builder.Services.AddScoped<IUserSignupStore, UserSignupStore>();
 builder.Services.AddHostedService<AdminAccountBootstrapService>();
+builder.Services.AddHostedService<AdminSettingsBootstrapService>();
 builder.Services.AddAuthentication("SupervisorCookie")
     .AddCookie("SupervisorCookie", options =>
     {
@@ -134,6 +137,22 @@ builder.Services.AddAuthentication("SupervisorCookie")
             ? CookieSecurePolicy.SameAsRequest
             : CookieSecurePolicy.Always;
         options.ExpireTimeSpan = TimeSpan.FromHours(1);
+        // A deactivated account loses access immediately: the cookie is rejected
+        // as soon as the account no longer reports as active in Supabase Auth.
+        options.Events = new Microsoft.AspNetCore.Authentication.Cookies.CookieAuthenticationEvents
+        {
+            OnValidatePrincipal = async context =>
+            {
+                var identifier = context.Principal?.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+                if (!Guid.TryParse(identifier, out var userId)) return;
+
+                var guard = context.HttpContext.RequestServices.GetRequiredService<IAccountAccessGuard>();
+                if (await guard.IsActiveAsync(userId, context.HttpContext.RequestAborted)) return;
+
+                context.RejectPrincipal();
+                await Microsoft.AspNetCore.Authentication.AuthenticationHttpContextExtensions.SignOutAsync(context.HttpContext, "SupervisorCookie");
+            }
+        };
     });
 builder.Services.AddAuthorization(options =>
 {
@@ -206,4 +225,4 @@ app.MapControllerRoute(
     pattern: "{controller=Auth}/{action=Landing}/{id?}")
     .WithStaticAssets();
 
-app.Run();
+app.Run();

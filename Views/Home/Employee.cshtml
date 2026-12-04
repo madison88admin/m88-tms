@@ -7,6 +7,11 @@
         ? savedDraft
         : JsonSerializer.SerializeToElement<object?>(null);
     var questions = EmployeeFormDataViewModel.Questions;
+    var formOptions = ViewData["TmsFormOptions"] ?? new
+    {
+        frequencies = ValidationFormViewModel.Frequencies,
+        workModes = ValidationFormViewModel.WorkModes
+    };
 }
 <!doctype html>
 <html lang="en">
@@ -15,7 +20,9 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#153b5b" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>@ViewData["Title"] | Madison88</title>
+    <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/employee-form.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-account-menu.css" asp-append-version="true" />
@@ -198,10 +205,13 @@
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(ValidationFormViewModel.DepartmentRoles))</script>
                                             <script id="saved-employee-draft"
                                                     type="application/json">@Html.Raw(JsonSerializer.Serialize(employeeDraft))</script>
+                                            <script id="tms-form-options"
+                                                    type="application/json">@Html.Raw(JsonSerializer.Serialize(formOptions))</script>
                                             <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                                             <script src="~/js/employee-form.js" asp-append-version="true"></script>
                                             <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
                                             <script src="~/js/button-feedback.js" asp-append-version="true"></script>
+                                        <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
                                         </body>
 
                                     </html>

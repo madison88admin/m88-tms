@@ -2,14 +2,14 @@
     const dataElement = document.getElementById("employeeFormsData");
     const table = document.getElementById("employeeFormsTable");
     const search = document.getElementById("employeeFormsSearch");
-    const orderColumn = document.getElementById("employeeFormsOrderColumn");
-    const orderDirection = document.getElementById("employeeFormsOrderDirection");
+    const sortColumn = document.getElementById("employeeFormsSortColumn");
+    const sortDirection = document.getElementById("employeeFormsSortDirection");
     const exportButton = document.getElementById("exportDepartmentCsv");
     const sheetDescription = document.getElementById("employeeSheetDescription");
     const searchEmpty = document.getElementById("employeeSearchEmpty");
     const responsePanel = document.getElementById("employeeResponsesPanel");
     const sheetTabs = [...document.querySelectorAll(".employee-workbook-tab")];
-    if (!dataElement || !table || !search || !orderColumn || !orderDirection) return;
+    if (!dataElement || !table || !search || !sortColumn || !sortDirection) return;
 
     const get = (object, key) => {
         if (!object || typeof object !== "object") return undefined;
@@ -125,9 +125,9 @@
         const option = document.createElement("option");
         option.value = String(index);
         option.textContent = label;
-        orderColumn.append(option);
+        sortColumn.append(option);
     }
-    orderColumn.value = "0";
+    sortColumn.value = "0";
 
     const valueRows = rows.flatMap(({ record, formData, activities, answers }) => {
         const fields = get(formData, "fields") || {};
@@ -159,8 +159,8 @@
     let activeUserId = "";
     const render = () => {
         const query = search.value.trim().toLocaleLowerCase();
-        const columnIndex = Number(orderColumn.value) || 0;
-        const direction = orderDirection.value === "asc" ? 1 : -1;
+        const columnIndex = Number(sortColumn.value) || 0;
+        const direction = sortDirection.value === "asc" ? 1 : -1;
         const filtered = valueRows.filter(row =>
             (!activeUserId || String(get(row.record, "UserId")) === activeUserId)
             && row.values.join(" ").toLocaleLowerCase().includes(query));
@@ -192,8 +192,8 @@
         return filtered;
     };
     search.addEventListener("input", render);
-    orderColumn.addEventListener("change", render);
-    orderDirection.addEventListener("change", render);
+    sortColumn.addEventListener("change", render);
+    sortDirection.addEventListener("change", render);
     sheetTabs.forEach(tab => tab.addEventListener("click", () => {
         activeUserId = tab.dataset.sheetUserId || "";
         sheetTabs.forEach(item => {

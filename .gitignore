@@ -185,6 +185,9 @@ DocProject/Help/html
 # Click-Once directory
 publish/
 
+# Runtime administrator settings are environment-specific and must not be committed.
+App_Data/admin-settings.json
+
 # Publish Web Output
 *.[Pp]ublish.xml
 *.azurePubxml

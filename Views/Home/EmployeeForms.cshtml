@@ -9,6 +9,7 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <link rel="icon" type="image/png" href="~/images/tms_favicon.png" asp-append-version="true" />
     <title>Time and Motion Study - Employee Forms | Madison88</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -58,10 +59,10 @@
                                 <input id="employeeFormsSearch" type="search" placeholder="Search employees, tasks, or answers"
                                        autocomplete="off" />
                             </div>
-                            <div class="records-order">
-                                <label for="employeeFormsOrderColumn">Sort by</label>
-                                <select id="employeeFormsOrderColumn" aria-label="Sort by column"></select>
-                                <select id="employeeFormsOrderDirection" aria-label="Sort direction">
+                            <div class="records-sort">
+                                <label for="employeeFormsSortColumn">Sort by</label>
+                                <select id="employeeFormsSortColumn" aria-label="Sort by column"></select>
+                                <select id="employeeFormsSortDirection" aria-label="Sort direction">
                                     <option value="asc">Ascending</option>
                                     <option value="desc" selected>Descending</option>
                                 </select>
@@ -109,6 +110,7 @@
                     <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
                     <script src="~/js/employee-forms.js" asp-append-version="true"></script>
                     <script src="~/js/role-account-menu.js" asp-append-version="true"></script>
+                <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
                 </body>
 
             </html>

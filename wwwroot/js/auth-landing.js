@@ -135,7 +135,7 @@
                 startCooldown(result.retryAfterSeconds || 60);
             } else {
                 sendButton.disabled = false;
-                sendButton.textContent = "Send Code to Company Email";
+                sendButton.textContent = "Send OTP";
             }
         } catch {
             status.textContent = "The verification email could not be sent. Check your connection and try again.";
@@ -143,21 +143,21 @@
             status.hidden = false;
             window.buttonFeedback?.stop(sendButton);
             sendButton.disabled = false;
-            sendButton.textContent = "Send Code to Company Email";
+            sendButton.textContent = "Send OTP";
         }
     });
 
     function startCooldown(seconds) {
         let remaining = seconds;
-        sendButton.textContent = `Resend code in ${remaining}s`;
+        sendButton.textContent = `Resend OTP in ${remaining}s`;
         cooldownTimer = window.setInterval(() => {
             remaining--;
             if (remaining <= 0) {
                 window.clearInterval(cooldownTimer);
                 sendButton.disabled = false;
-                sendButton.textContent = "Send Code to Company Email";
+                sendButton.textContent = "Resend OTP";
             } else {
-                sendButton.textContent = `Resend code in ${remaining}s`;
+                sendButton.textContent = `Resend OTP in ${remaining}s`;
             }
         }, 1000);
     }

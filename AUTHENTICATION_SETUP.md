@@ -12,7 +12,7 @@ dotnet user-secrets set "EmailSettings:Port" "587"
 dotnet user-secrets set "EmailSettings:Email" "YOUR_SENDER_ADDRESS"
 dotnet user-secrets set "EmailSettings:Password" "YOUR_SMTP_OR_APP_PASSWORD"
 dotnet user-secrets set "Otp:SigningKey" "YOUR_RANDOM_SECRET_AT_LEAST_32_BYTES"
-dotnet user-secrets set "Otp:CodeLifetimeMinutes" "10"
+dotnet user-secrets set "Otp:CodeLifetimeMinutes" "5"
 dotnet user-secrets set "Otp:MaximumAttempts" "5"
 dotnet user-secrets set "Otp:ResendCooldownSeconds" "60"
 ```
@@ -45,7 +45,7 @@ The server uses `Supabase:ServiceRoleKey` to query employee submissions filtered
 
 Password recovery uses an OTP sent by the application through the configured SMTP account; users do not need to open a password-reset email link. The send endpoint gives the same response whether or not the email belongs to an account. Configure SMTP credentials and `Otp:SigningKey` in User Secrets or deployment secrets.
 
-Recovery codes are six digits, expire after 10 minutes by default, allow five attempts, and have a 60-second per-email resend cooldown. These values can be changed with `Otp:CodeLifetimeMinutes` (5–10), `Otp:MaximumAttempts` (1–10), and `Otp:ResendCooldownSeconds` (30–3600). All recovery requests and verification attempts are also rate-limited by client IP.
+Recovery codes are six digits, expire after 5 minutes, allow five attempts, and have a 60-second per-email resend cooldown. `Otp:CodeLifetimeMinutes` must remain set to 5; `Otp:MaximumAttempts` can be between 1 and 10, and `Otp:ResendCooldownSeconds` can be between 30 and 3600. All recovery requests and verification attempts are also rate-limited by client IP.
 
 After a correct code, the application obtains a Supabase recovery access token server-side and keeps it in a short-lived, one-use server-side grant. The browser receives only an `HttpOnly`, `SameSite=Strict` cookie containing an opaque grant; the Supabase token is never placed in a URL or sent to client-side JavaScript. The Supabase service-role key remains server-side.
 
@@ -53,4 +53,4 @@ OTP and grant state currently use in-memory cache, so the application should run
 
 ## Verification-code controls and deployment
 
-Codes are six-digit cryptographically random values, stored only as HMACs, expire after 10 minutes, are single-use, and allow five attempts. A 60-second per-email resend cooldown and a five-request-per-minute per-IP limit are applied. OTP state uses in-memory cache and is intended for a single application instance; use shared distributed cache and shared rate-limit storage before scaling out.
+Codes are six-digit cryptographically random values, stored only as HMACs, expire after 5 minutes, are single-use, and allow five attempts. A 60-second per-email resend cooldown and a five-request-per-minute per-IP limit are applied. OTP state uses in-memory cache and is intended for a single application instance; use shared distributed cache and shared rate-limit storage before scaling out.
