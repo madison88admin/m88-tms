@@ -11,6 +11,10 @@
 {
     <p class="admin-notice" role="alert">@dataWarning</p>
 }
+@if (TempData["AdminReportWarning"] is string reportWarning)
+{
+    <p class="admin-notice admin-notice-info" role="status">@reportWarning</p>
+}
 
 <section class="records-card">
     <div class="admin-report-summary">
@@ -48,7 +52,8 @@
                 <h3>Employee Form Submissions</h3>
                 <p>Completed employee activity forms with task, time, delay, and question responses.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage" asp-route-type="Employee">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Employee", reportView = true })">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Employee">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Employee">CSV</a>
                 </div>
@@ -63,7 +68,8 @@
                 <h3>Supervisor Validations</h3>
                 <p>Supervisor review forms, task rows, employee coverage, and validation answers.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage" asp-route-type="Supervisor">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Supervisor", reportView = true })">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Supervisor">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Supervisor">CSV</a>
                 </div>
@@ -78,7 +84,8 @@
                 <h3>Manager Validations</h3>
                 <p>Manager-level validation forms and the employee groups covered by each review.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage" asp-route-type="Manager">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { type = "Manager", reportView = true })">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf" asp-route-type="Manager">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv" asp-route-type="Manager">CSV</a>
                 </div>
@@ -93,7 +100,7 @@
                 <h3>Employee Directory</h3>
                 <p>Employee accounts, department, position, submission count, and sign-in activity.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" href="@Url.RouteUrl("AdminEmployeesPage")">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" href="@Url.RouteUrl("AdminEmployeesPage", new { directoryView = true })">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminEmployeeDirectoryPdf">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminEmployeeDirectoryCsv">CSV</a>
                 </div>
@@ -108,7 +115,8 @@
                 <h3>Complete Form Register</h3>
                 <p>One export-ready index of every employee, supervisor, and manager form entry.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminReportsPage">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self"
+                       href="@Url.RouteUrl("AdminReportsPage", new { reportView = true })">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsPdf">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminReportsCsv">CSV</a>
                 </div>
@@ -134,7 +142,7 @@
                 <h3>Full Audit Log</h3>
                 <p>Every recorded action from all user roles with details and result.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminAuditPage">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-auditView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv">CSV</a>
                 </div>
@@ -149,7 +157,7 @@
                 <h3>Sign-in &amp; Sign-out</h3>
                 <p>Authentication activity with user, role, IP address, and result.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminAuditPage" asp-route-category="Authentication">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-category="Authentication" asp-route-auditView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf" asp-route-category="Authentication">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv" asp-route-category="Authentication">CSV</a>
                 </div>
@@ -164,24 +172,9 @@
                 <h3>Account Changes</h3>
                 <p>Account creation, edits, and active or inactive status changes.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminAuditPage" asp-route-category="Users">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-category="Users" asp-route-auditView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf" asp-route-category="Users">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv" asp-route-category="Users">CSV</a>
-                </div>
-            </div>
-        </article>
-
-        <article class="admin-audit-report-card">
-            <span class="admin-audit-report-icon is-purple" aria-hidden="true">
-                <svg viewBox="0 0 24 24"><path d="M12 3.5 20 7v5.4c0 4.3-3.2 7.3-8 8.1-4.8-.8-8-3.8-8-8.1V7z" /><path d="M8.8 11.8 11 14l4.2-4.4" /></svg>
-            </span>
-            <div class="admin-audit-report-body">
-                <h3>Excel Exports</h3>
-                <p>Every Excel export recorded with scope, user, and time.</p>
-                <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminAuditPage" asp-route-category="Exports">View</a>
-                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf" asp-route-category="Exports">PDF</a>
-                    <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv" asp-route-category="Exports">CSV</a>
                 </div>
             </div>
         </article>
@@ -194,7 +187,7 @@
                 <h3>PDF &amp; CSV Downloads</h3>
                 <p>Report and form downloads recorded with user and format.</p>
                 <div class="admin-audit-report-actions">
-                    <a class="admin-report-pill admin-report-pill-primary" asp-route="AdminAuditPage" asp-route-category="Downloads">View</a>
+                    <a class="admin-report-pill admin-report-pill-primary" target="_self" asp-route="AdminAuditPage" asp-route-category="Downloads" asp-route-auditView="true">View</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditPdf" asp-route-category="Downloads">PDF</a>
                     <a class="admin-report-pill admin-report-pill-secondary" asp-route="AdminAuditCsv" asp-route-category="Downloads">CSV</a>
                 </div>
@@ -241,7 +234,7 @@
         <div class="field">
             <label for="reportSearch">Search</label>
             <input id="reportSearch" type="search" name="q" value="@Model.Query"
-                   placeholder="Name, email, position, or form id" autocomplete="off" data-report-search />
+                   placeholder="Name, email, position, or form type" autocomplete="off" data-report-search />
         </div>
         <a class="button button-secondary" asp-route="AdminReportsPage">Clear</a>
     </form>
@@ -280,8 +273,8 @@
                             <td>@entry.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
                             <td>
                                 <div class="admin-row-actions">
-                                    <a class="admin-badge" asp-route="AdminReportEntryPage"
-                                       asp-route-type="@entry.Type" asp-route-id="@entry.Id">View</a>
+                                    <a class="admin-badge" target="_self"
+                                       href="@Url.RouteUrl("AdminReportEntryPage", new { type = entry.Type, id = entry.Id })">View</a>
                                     <a class="admin-badge" asp-route="AdminReportEntryPdf"
                                        asp-route-type="@entry.Type" asp-route-id="@entry.Id">PDF</a>
                                     <a class="admin-badge" asp-route="AdminReportEntryCsv"

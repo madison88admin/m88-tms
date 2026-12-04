@@ -58,6 +58,7 @@ public class HomeController : Controller
             }
         }
         model.Department = GetAssignedFormDepartment();
+        model.EnsureNamePartsFromLegacy();
         ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
         var accountType = User.FindFirstValue("account_type");
         ViewData["AccountType"] = accountType;
@@ -411,6 +412,7 @@ public class HomeController : Controller
                 var model = record.FormData.Deserialize<ValidationFormViewModel>() ?? new ValidationFormViewModel();
                 model.SubmissionId = record.Id;
                 model.Department = GetAssignedFormDepartment();
+                model.EnsureNamePartsFromLegacy();
                 ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
                 ViewData["AccountType"] = User.FindFirstValue("account_type");
                 ViewData["FormRouteName"] = User.FindFirstValue("account_type") == "Manager" ? "ManagerFormPage" : "SupervisorFormPage";
@@ -525,6 +527,22 @@ public class HomeController : Controller
                 TempData["FormNotice"] = "Your form was submitted and saved to your account.";
             }
 
+            var nameParts = SplitEmployeeName(employeeName);
+            try
+            {
+                await _auth.SyncEmployeeProfileAsync(
+                    userId,
+                    department,
+                    position,
+                    nameParts.GivenNames,
+                    nameParts.Surname,
+                    cancellationToken);
+            }
+            catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+            {
+                _logger.LogWarning(exception, "Employee form {SubmissionId} was saved, but the registered account profile could not be synchronized.", submission.Id);
+            }
+
             if (!id.HasValue)
             {
                 try
@@ -604,6 +622,10 @@ public class HomeController : Controller
             ModelState.Remove(nameof(model.Department));
         }
 
+        model.EnsureNamePartsFromLegacy();
+        model.CombineNameParts();
+        ModelState.Remove(nameof(model.SupervisorName));
+
         if (!ModelState.IsValid)
         {
             ViewData["AccountEmail"] = User.FindFirstValue(ClaimTypes.Email) ?? string.Empty;
@@ -652,6 +674,22 @@ public class HomeController : Controller
             ViewData["AccountType"] = User.FindFirstValue("account_type");
             ViewData["FormRouteName"] = User.FindFirstValue("account_type") == "Manager" ? "ManagerFormPage" : "SupervisorFormPage";
             return View("Index", model);
+        }
+
+        var nameParts = SplitEmployeeName(model.SupervisorName);
+        try
+        {
+            await _auth.SyncEmployeeProfileAsync(
+                userId,
+                department,
+                model.Position,
+                nameParts.GivenNames,
+                nameParts.Surname,
+                cancellationToken);
+        }
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        {
+            _logger.LogWarning(exception, "Validation submission {SubmissionId} was saved, but the registered account profile could not be synchronized.", submission.Id);
         }
 
         if (!isEditSave && !model.SubmissionId.HasValue)
@@ -1074,7 +1112,11 @@ public class HomeController : Controller
                 ? property.GetString()?.Trim() ?? string.Empty
                 : string.Empty;
 
+        var firstName = ReadText(fields, "employeeFirstName");
+        var lastName = ReadText(fields, "employeeLastName");
         employeeName = ReadText(fields, "employeeName");
+        if (string.IsNullOrWhiteSpace(employeeName))
+            employeeName = string.Join(' ', new[] { firstName, lastName }.Where(value => value.Length > 0));
         department = ReadText(fields, "departmentTeam");
         position = ReadText(fields, "positionRole");
         var immediateSupervisor = ReadText(fields, "immediateSupervisor");

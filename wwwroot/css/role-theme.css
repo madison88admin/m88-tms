@@ -161,7 +161,8 @@ html[data-theme] select,
 html[data-theme] textarea,
 html[data-theme] .input-suffix,
 html[data-theme] .records-search input,
-html[data-theme] .records-sort select {
+html[data-theme] .records-sort select,
+html[data-theme] .records-sort input[type="month"] {
     border-color: var(--role-control-border);
     background: var(--role-control);
     color: var(--ink);

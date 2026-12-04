@@ -11,6 +11,10 @@
 {
     <p class="admin-notice" role="alert">@(Model.AuditWarning ?? "Audit log storage is not configured.")</p>
 }
+@if (TempData["AdminReportWarning"] is string reportWarning)
+{
+    <p class="admin-notice admin-notice-info" role="status">@reportWarning</p>
+}
 
 <section class="records-card">
     <h2>Filter activity</h2>
@@ -60,7 +64,6 @@
         </div>
         <input type="hidden" name="email" value="@Model.Email" />
         <input type="hidden" name="action" value="@Model.Action" />
-        <button class="button button-primary" type="submit">Apply</button>
         <a class="button button-secondary" asp-route="AdminAuditPage" data-audit-clear>Clear filters</a>
     </form>
 </section>

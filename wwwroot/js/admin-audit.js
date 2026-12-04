@@ -1,7 +1,28 @@
 (() => {
     "use strict";
 
+    const filterForm = document.querySelector("[data-audit-filters]");
     const dialog = document.getElementById("auditDetailsDialog");
+
+    if (filterForm) {
+        const search = filterForm.querySelector('input[name="q"]');
+        let searchTimer;
+
+        const submitFilters = () => {
+            if (typeof filterForm.requestSubmit === "function") filterForm.requestSubmit();
+            else filterForm.submit();
+        };
+
+        search?.addEventListener("input", () => {
+            clearTimeout(searchTimer);
+            searchTimer = setTimeout(submitFilters, 350);
+        });
+
+        for (const field of filterForm.querySelectorAll("select, input[type=\"date\"]")) {
+            field.addEventListener("change", submitFilters);
+        }
+    }
+
     if (!dialog) return;
 
     function closeDialog() {

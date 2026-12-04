@@ -25,18 +25,22 @@
             updateTaskChoices();
         });
 
-    const supervisorName = document.getElementById("SupervisorName");
-    supervisorName?.addEventListener("input", () => {
-        const start = supervisorName.selectionStart;
-        const end = supervisorName.selectionEnd;
-        supervisorName.value = supervisorName.value
+    const supervisorNameFields = [
+        document.getElementById("SupervisorFirstName"),
+        document.getElementById("SupervisorLastName")
+    ].filter(Boolean);
+    const titleCaseSupervisorName = field => {
+        const start = field.selectionStart;
+        const end = field.selectionEnd;
+        field.value = field.value
             .toLowerCase()
             .replace(/(^|[ .'-])([a-z])/g, (_, separator, letter) => separator + letter.toUpperCase());
-        supervisorName.setSelectionRange(start, end);
-    });
+        field.setSelectionRange(start, end);
+    };
+    supervisorNameFields.forEach(field => field.addEventListener("input", () => titleCaseSupervisorName(field)));
     form.addEventListener("input", event => {
         const field = event.target;
-        if (field === supervisorName) return;
+        if (supervisorNameFields.includes(field)) return;
         if (!(field instanceof HTMLTextAreaElement) &&
             !(field instanceof HTMLInputElement && field.type === "text")) return;
         const start = field.selectionStart;

@@ -11,6 +11,7 @@ public interface ISupabaseAuthService
     Task<Guid> CreateAccountAsync(string email, string password, string role, string department, CancellationToken cancellationToken = default);
     Task<Guid> CreateManagedAccountAsync(string email, string password, string role, string department, string position, string firstName, string lastName, CancellationToken cancellationToken = default);
     Task UpdateManagedAccountAsync(Guid userId, string role, string department, string position, string firstName, string lastName, bool isActive, string? password, CancellationToken cancellationToken = default);
+    Task SyncEmployeeProfileAsync(Guid userId, string department, string position, string firstName, string lastName, CancellationToken cancellationToken = default);
     Task<SupabaseAccountState?> GetAccountStateAsync(Guid userId, CancellationToken cancellationToken = default);
     Task<SupabaseUserSession> SignInWithPasswordAsync(string email, string password, CancellationToken cancellationToken = default);
     Task<string> GeneratePasswordRecoveryAccessTokenAsync(string email, CancellationToken cancellationToken = default);

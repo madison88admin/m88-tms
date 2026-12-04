@@ -19,10 +19,6 @@ public sealed class AdminController(
     IAccountAccessGuard guard,
     ILogger<AdminController> logger) : Controller
 {
-    private const int AuditPageSize = 5;
-    private const int DashboardAuditPageSize = 5;
-    private const int EmployeeDirectoryPageSize = 10;    private const int UserMaintenancePageSize = 5;
-    private const int ReportsPageSize = 10;
     private const string ExcelContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
 
     /// <summary>Module checks verified against this build, shown on the acceptance page.</summary>
@@ -49,6 +45,8 @@ public sealed class AdminController(
         // deciding whether the dashboard can show the recent audit entries.
         await audit.InitializeAsync(cancellationToken);
 
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var data = await LoadAsync(cancellationToken);
         var dashboardMode = dashboard?.Trim().ToLowerInvariant();
         if (dashboardMode is not ("employee" or "supervisor" or "manager"))
@@ -184,7 +182,7 @@ public sealed class AdminController(
         if (audit.IsConfigured && audit.IsAvailable)
         {
             var auditResult = await audit.SearchAsync(
-                new AuditLogQuery(Page: dashboardAuditPage, PageSize: DashboardAuditPageSize),
+                new AuditLogQuery(Page: dashboardAuditPage, PageSize: pageSize),
                 cancellationToken);
             recentAudit = auditResult.Entries;
             recentAuditTotal = auditResult.Total;
@@ -249,7 +247,7 @@ public sealed class AdminController(
             RecentSubmissions = dashboardRecentSubmissions,
             RecentAudit = recentAudit,
             AuditPage = dashboardAuditPage,
-            AuditPageSize = DashboardAuditPageSize,
+            AuditPageSize = pageSize,
             AuditTotal = recentAuditTotal,
             AuditConfigured = audit.IsConfigured && audit.IsAvailable,
             AuditWarning = audit.ConfigurationWarning ?? audit.AvailabilityWarning,
@@ -266,9 +264,12 @@ public sealed class AdminController(
         [FromQuery] string? department,
         [FromQuery] string? q,
         CancellationToken cancellationToken,
-        [FromQuery] int page = 1)
+        [FromQuery] int page = 1,
+        [FromQuery] bool directoryView = false)
     {
         var data = await LoadAsync(cancellationToken);
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var records = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
         var directory = BuildDirectoryRows(data.Accounts, records)
             .Where(row => string.IsNullOrWhiteSpace(department)
@@ -278,12 +279,15 @@ public sealed class AdminController(
             .OrderBy(row => row.Department, StringComparer.OrdinalIgnoreCase)
             .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        var pageCount = Math.Max(1, (int)Math.Ceiling(directory.Length / (double)EmployeeDirectoryPageSize));
+        var pageCount = Math.Max(1, (int)Math.Ceiling(directory.Length / (double)pageSize));
         var currentPage = Math.Clamp(page, 1, pageCount);
         var pageRows = directory
-            .Skip((currentPage - 1) * EmployeeDirectoryPageSize)
-            .Take(EmployeeDirectoryPageSize)
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
             .ToArray();
+
+        if (directoryView && directory.Length == 0)
+            TempData["AdminReportWarning"] = "The employee directory report is empty. There are no employee records to display.";
 
         var createdAccounts = (await adminAccounts.ListCreatedAccountsAsync(200, cancellationToken))
             .Select(account => new AdminCreatedAccountRowViewModel
@@ -305,7 +309,7 @@ public sealed class AdminController(
             Rows = pageRows,
             TotalRows = directory.Length,
             Page = currentPage,
-            PageSize = EmployeeDirectoryPageSize,
+            PageSize = pageSize,
             Departments = ValidationFormViewModel.DepartmentRoles.Keys
                 .Concat(records.Select(record => record.Department))
                 .Where(name => !string.IsNullOrWhiteSpace(name))
@@ -405,6 +409,8 @@ public sealed class AdminController(
     public async Task<IActionResult> Departments(CancellationToken cancellationToken, [FromQuery] int page = 1)
     {
         var data = await LoadAsync(cancellationToken);
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var records = BuildRecords(data.EmployeeSubmissions, data.Accounts).ToArray();
         var forms = records.Select(record => ExcelWorkbookBuilder.DeserializeEmployeeForm(record.FormDataJson)).ToArray();
         var departmentNames = ValidationFormViewModel.DepartmentRoles.Keys
@@ -417,12 +423,11 @@ public sealed class AdminController(
         var departmentStats = departmentNames
             .Select(name => BuildDepartmentStat(name, records, forms))
             .ToArray();
-        const int departmentPageSize = 10;
-        var pageCount = Math.Max(1, (int)Math.Ceiling(departmentStats.Length / (double)departmentPageSize));
+        var pageCount = Math.Max(1, (int)Math.Ceiling(departmentStats.Length / (double)pageSize));
         var currentPage = Math.Clamp(page, 1, pageCount);
         var pageDepartments = departmentStats
-            .Skip((currentPage - 1) * departmentPageSize)
-            .Take(departmentPageSize)
+            .Skip((currentPage - 1) * pageSize)
+            .Take(pageSize)
             .ToArray();
 
         var model = new AdminDepartmentsViewModel
@@ -430,7 +435,7 @@ public sealed class AdminController(
             Departments = departmentStats,
             PageDepartments = pageDepartments,
             Page = currentPage,
-            PageSize = departmentPageSize,
+            PageSize = pageSize,
             TotalResponses = records.Length,
             DataWarning = data.Warning
         };
@@ -451,9 +456,12 @@ public sealed class AdminController(
         [FromQuery] DateTime? from,
         [FromQuery] DateTime? to,
         [FromQuery] int page = 1,
+        [FromQuery] bool auditView = false,
         CancellationToken cancellationToken = default)
     {
         // Logs are read-only: this action only filters and pages the trail.
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var query = new AuditLogQuery(
             email?.Trim() ?? string.Empty,
             category?.Trim() ?? string.Empty,
@@ -461,18 +469,20 @@ public sealed class AdminController(
             from?.Date,
             to?.Date.AddDays(1),
             Math.Max(1, page),
-            AuditPageSize,
+            pageSize,
             userType?.Trim() ?? string.Empty,
             department?.Trim() ?? string.Empty,
             q?.Trim() ?? string.Empty);
 
         var (entries, total) = await audit.SearchAsync(query, cancellationToken);
+        if (auditView && entries.Count == 0)
+            TempData["AdminReportWarning"] = "This audit report is empty. There are no matching audit records to display.";
         var model = new AdminAuditViewModel
         {
             Entries = entries,
             Total = total,
             Page = query.Page,
-            PageSize = AuditPageSize,
+            PageSize = query.PageSize,
             Email = query.Email,
             Action = query.Action,
             Category = query.Category,
@@ -938,8 +948,11 @@ public sealed class AdminController(
         [FromQuery] string? department,
         [FromQuery] string? studyMonth,
         [FromQuery] int page = 1,
+        [FromQuery] bool reportView = false,
         CancellationToken cancellationToken = default)
     {
+        var settingsDocument = await settings.GetAsync(cancellationToken);
+        var pageSize = settingsDocument.DefaultPageSize;
         var data = await LoadAsync(cancellationToken);
         var managerIds = data.Accounts
             .Where(account => account.AccountType == "Manager")
@@ -971,8 +984,14 @@ public sealed class AdminController(
                     && date.Month == studyMonthDate.Value.Month)
             .OrderByDescending(entry => entry.CreatedAt)
             .ToArray();
-        var pageCount = Math.Max(1, (int)Math.Ceiling(entries.Length / (double)ReportsPageSize));
+        var pageCount = Math.Max(1, (int)Math.Ceiling(entries.Length / (double)pageSize));
         var currentPage = Math.Clamp(page, 1, pageCount);
+
+        if (reportView && entries.Length == 0)
+        {
+            var scope = string.IsNullOrWhiteSpace(type) ? "form" : $"{type.Trim()} form";
+            TempData["AdminReportWarning"] = $"The {scope} report is empty. There are no matching form entries to display.";
+        }
 
         var model = new AdminReportsViewModel
         {
@@ -989,15 +1008,15 @@ public sealed class AdminController(
                 .OrderBy(name => name, StringComparer.OrdinalIgnoreCase)
                 .ToArray(),
             Entries = entries
-                .Skip((currentPage - 1) * ReportsPageSize)
-                .Take(ReportsPageSize)
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize)
                 .ToArray(),
             Query = q ?? string.Empty,
             Type = type ?? string.Empty,
             Department = normalizedDepartment,
             StudyMonth = normalizedStudyMonth,
             Page = currentPage,
-            PageSize = ReportsPageSize,
+            PageSize = pageSize,
             Total = entries.Length
         };
 
@@ -1340,6 +1359,31 @@ public sealed class AdminController(
         return File(bytes, ExcelContentType, $"Madison88_AuditLog_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx");
     }
 
+    private static IReadOnlyDictionary<Guid, SubmittedProfile> BuildLatestSubmittedProfiles(AdminData data)
+    {
+        var profiles = new Dictionary<Guid, SubmittedProfile>();
+
+        foreach (var group in data.EmployeeSubmissions.GroupBy(submission => submission.UserId))
+        {
+            var latest = group.OrderByDescending(submission => submission.CreatedAt).First();
+            profiles[group.Key] = new SubmittedProfile(
+                latest.EmployeeName,
+                latest.Department,
+                latest.Position);
+        }
+
+        foreach (var group in data.SupervisorSubmissions.GroupBy(submission => submission.UserId))
+        {
+            var latest = group.OrderByDescending(submission => submission.CreatedAt).First();
+            profiles[group.Key] = new SubmittedProfile(
+                latest.SupervisorName,
+                latest.Department,
+                latest.Position);
+        }
+
+        return profiles;
+    }
+
     private static AdminUserMaintenanceViewModel BuildUserMaintenanceModel(
         AdminData data,
         AdminSettingsDocument settingsDocument,
@@ -1359,24 +1403,33 @@ public sealed class AdminController(
         var departmentFilter = department?.Trim() ?? string.Empty;
         var statusFilter = status?.Trim() ?? string.Empty;
         var search = query?.Trim() ?? string.Empty;
+        var submittedProfiles = BuildLatestSubmittedProfiles(data);
 
         // Employees, supervisors, and managers are the managed accounts; the
         // administrator account itself is not listed or edited here.
         var rows = data.Accounts
             .Where(account => account.AccountType is "Employee" or "Supervisor" or "Manager")
-            .Select(account => new AdminUserRowViewModel
+            .Select(account =>
             {
-                UserId = account.Id,
-                Email = account.Email,
-                FirstName = account.FirstName,
-                LastName = account.LastName,
-                Name = account.DisplayName,
-                AccountType = account.AccountType,
-                Department = account.Department,
-                Position = account.Position,
-                IsActive = account.IsActive,
-                CreatedAt = account.CreatedAt,
-                LastSignInAt = account.LastSignInAt
+                var submitted = submittedProfiles.GetValueOrDefault(account.Id);
+                var name = string.IsNullOrWhiteSpace(submitted?.Name) ? account.DisplayName : submitted!.Name;
+                var departmentValue = string.IsNullOrWhiteSpace(submitted?.Department) ? account.Department : submitted!.Department;
+                var position = string.IsNullOrWhiteSpace(submitted?.Position) ? account.Position : submitted!.Position;
+                var nameParts = SplitSubmittedName(name);
+                return new AdminUserRowViewModel
+                {
+                    UserId = account.Id,
+                    Email = account.Email,
+                    FirstName = string.IsNullOrWhiteSpace(submitted?.Name) ? account.FirstName : nameParts.GivenNames,
+                    LastName = string.IsNullOrWhiteSpace(submitted?.Name) ? account.LastName : nameParts.Surname,
+                    Name = name,
+                    AccountType = account.AccountType,
+                    Department = departmentValue,
+                    Position = position,
+                    IsActive = account.IsActive,
+                    CreatedAt = account.CreatedAt,
+                    LastSignInAt = account.LastSignInAt
+                };
             })
             .Where(row => string.IsNullOrWhiteSpace(roleFilter)
                 || string.Equals(row.AccountType, roleFilter, StringComparison.OrdinalIgnoreCase))
@@ -1388,7 +1441,8 @@ public sealed class AdminController(
             .OrderByDescending(row => row.CreatedAt ?? DateTimeOffset.MinValue)
             .ThenBy(row => row.Name, StringComparer.OrdinalIgnoreCase)
             .ToArray();
-        var pageCount = Math.Max(1, (int)Math.Ceiling(rows.Length / (double)UserMaintenancePageSize));
+        var pageSize = settingsDocument.DefaultPageSize;
+        var pageCount = Math.Max(1, (int)Math.Ceiling(rows.Length / (double)pageSize));
         var currentPage = Math.Clamp(page, 1, pageCount);
 
         return new AdminUserMaintenanceViewModel
@@ -1398,12 +1452,12 @@ public sealed class AdminController(
             Department = departmentFilter,
             Status = statusFilter,
             Page = currentPage,
-            PageSize = UserMaintenancePageSize,
+            PageSize = pageSize,
             TotalCount = data.Accounts.Count(account => account.AccountType is "Employee" or "Supervisor" or "Manager"),
             FilteredCount = rows.Length,
             Rows = rows
-                .Skip((currentPage - 1) * UserMaintenancePageSize)
-                .Take(UserMaintenancePageSize)
+                .Skip((currentPage - 1) * pageSize)
+                .Take(pageSize)
                 .ToArray(),
             AccountTypes = ["Employee", "Supervisor", "Manager"],
             Departments = departments,
@@ -1599,10 +1653,10 @@ public sealed class AdminController(
                 {
                     UserId = account.Id,
                     Email = account.Email,
-                    Name = string.IsNullOrWhiteSpace(latest?.EmployeeName) ? "(no form submitted yet)" : latest!.EmployeeName,
+                    Name = string.IsNullOrWhiteSpace(latest?.EmployeeName) ? account.DisplayName : latest!.EmployeeName,
                     AccountType = account.AccountType,
                     Department = string.IsNullOrWhiteSpace(latest?.Department) ? account.Department : latest!.Department,
-                    Position = latest?.Position ?? string.Empty,
+                    Position = string.IsNullOrWhiteSpace(latest?.Position) ? account.Position : latest!.Position,
                     SubmissionCount = userRecords.Length,
                     LastSubmissionAt = latest?.CreatedAt,
                     JoinedAt = account.CreatedAt,
@@ -1743,6 +1797,23 @@ public sealed class AdminController(
         _ => "Settings"
     };
 
+    private static (string Surname, string GivenNames) SplitSubmittedName(string name)
+    {
+        var normalized = name.Trim();
+        var commaIndex = normalized.IndexOf(',');
+        if (commaIndex >= 0)
+        {
+            var surname = normalized[..commaIndex].Trim();
+            var givenNames = normalized[(commaIndex + 1)..].Trim();
+            return (string.IsNullOrWhiteSpace(surname) ? normalized : surname, givenNames);
+        }
+
+        var parts = normalized.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        return parts.Length > 1
+            ? (parts[^1], string.Join(' ', parts[..^1]))
+            : (string.Empty, normalized);
+    }
+
     private Task AuditAsync(
         string category,
         string action,
@@ -1772,4 +1843,6 @@ public sealed class AdminController(
         IReadOnlyList<EmployeeSubmission> EmployeeSubmissions,
         IReadOnlyList<ValidationSubmission> SupervisorSubmissions,
         string? Warning);
+
+    private sealed record SubmittedProfile(string Name, string Department, string Position);
 }

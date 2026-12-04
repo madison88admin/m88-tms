@@ -2,6 +2,8 @@
 @{
     Layout = null;
     ViewData["Title"] = "Time and Motion Study - Employee Forms";
+    var isManager = User.HasClaim("account_type", "Manager");
+    var workspaceLabel = isManager ? "MANAGER WORKSPACE" : "SUPERVISOR WORKSPACE";
 }
 <!doctype html>
 <html lang="en">
@@ -21,7 +23,7 @@
     <main class="records-page">
         <header class="records-header">
             <div>
-                <p class="eyebrow">SUPERVISOR / MANAGER WORKSPACE</p>
+                <p class="eyebrow">@workspaceLabel</p>
                 <h1>Time and Motion Study - Employee Forms</h1>
                 <p>Review submitted employee responses for your assigned department, @Model.Department.</p>
             </div>
@@ -53,15 +55,23 @@
                     }
                     @if (Model.Records.Count > 0)
                     {
-                        <div class="records-table-controls">
+                        <div class="records-table-controls records-table-controls-wide">
                             <div class="records-search">
                                 <label for="employeeFormsSearch">Search responses</label>
                                 <input id="employeeFormsSearch" type="search" placeholder="Search employees, tasks, or answers"
                                        autocomplete="off" />
                             </div>
                             <div class="records-sort">
+                                <label for="employeeFormsMonth">Month</label>
+                                <input id="employeeFormsMonth" class="records-filter-month" type="month"
+                                       aria-label="Filter responses by month" />
                                 <label for="employeeFormsSortColumn">Sort by</label>
-                                <select id="employeeFormsSortColumn" aria-label="Sort by column"></select>
+                                <select id="employeeFormsSortColumn" aria-label="Sort by column">
+                                    <option value="date">Date</option>
+                                    <option value="email">Email</option>
+                                    <option value="employeeName">Employee Name</option>
+                                    <option value="position">Position</option>
+                                </select>
                                 <select id="employeeFormsSortDirection" aria-label="Sort direction">
                                     <option value="asc">Ascending</option>
                                     <option value="desc" selected>Descending</option>

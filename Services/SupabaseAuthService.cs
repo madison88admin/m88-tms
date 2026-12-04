@@ -328,6 +328,36 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
         await EnsureSuccessAsync(response, cancellationToken);
     }
 
+    public async Task SyncEmployeeProfileAsync(
+        Guid userId,
+        string department,
+        string position,
+        string firstName,
+        string lastName,
+        CancellationToken cancellationToken = default)
+    {
+        EnsureConfigured();
+        EnsureServiceRoleConfigured();
+        if (userId == Guid.Empty) throw new ArgumentException("A valid employee account is required.", nameof(userId));
+
+        using var request = CreateRequest(
+            HttpMethod.Put,
+            $"/auth/v1/admin/users/{userId}",
+            new
+            {
+                user_metadata = new
+                {
+                    first_name = firstName.Trim(),
+                    last_name = lastName.Trim(),
+                    department = department.Trim(),
+                    position = position.Trim()
+                }
+            },
+            _settings.ServiceRoleKey);
+        using var response = await http.SendAsync(request, cancellationToken);
+        await EnsureSuccessAsync(response, cancellationToken);
+    }
+
     public async Task<SupabaseAccountState?> GetAccountStateAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         EnsureConfigured();

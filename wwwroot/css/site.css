@@ -1001,8 +1001,9 @@ body.auth-landing {
 .records-sort select:first-of-type { width: clamp(150px, 18vw, 220px); }
 .records-sort select:last-of-type { width: 118px; }
 .records-table-controls label { color: #4f6478; font-size: 12px; font-weight: 700; }
-.records-search input, .records-sort select { min-height: 38px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; background: #fff; color: var(--ink); }
+.records-search input, .records-sort select, .records-sort input[type="month"] { min-height: 38px; border: 1px solid var(--line); border-radius: 7px; padding: 0 10px; background: #fff; color: var(--ink); }
 .records-search input { width: min(320px, 62vw); }
+.records-sort input[type="month"] { width: 150px; }
 .records-table tbody tr[hidden] { display: none; }
 .records-spreadsheet-wrap { max-height: 72vh; }
 .records-spreadsheet { width: 100%; min-width: 1800px; table-layout: auto; }

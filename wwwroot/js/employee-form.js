@@ -1,5 +1,7 @@
 (() => {
     const form = document.getElementById("employeeResearchForm");
+    const employeeFirstName = document.getElementById("employeeFirstName");
+    const employeeLastName = document.getElementById("employeeLastName");
     const department = document.getElementById("departmentTeam");
     const position = document.getElementById("positionRole");
     const rows = document.getElementById("activityRows");
@@ -69,6 +71,22 @@
         return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
     };
     const allRows = () => [...rows.querySelectorAll("tr.activity-row")];
+    const combinedEmployeeName = () => [employeeFirstName?.value, employeeLastName?.value]
+        .map(value => String(value || "").trim())
+        .filter(Boolean)
+        .join(" ");
+
+    function restoreLegacyName(name) {
+        const normalized = String(name || "").trim();
+        if (!normalized || employeeFirstName?.value || employeeLastName?.value) return;
+        const parts = normalized.split(/\s+/);
+        if (parts.length > 1) {
+            employeeFirstName.value = parts.slice(0, -1).join(" ");
+            employeeLastName.value = parts.at(-1);
+        } else {
+            employeeFirstName.value = normalized;
+        }
+    }
 
     function updatePositions(savedPosition = "") {
         const options = roleMap[department.value] || [];
@@ -223,8 +241,16 @@
     }
 
     function collectData() {
-        const fields = Object.fromEntries(["employeeName", "departmentTeam", "positionRole", "immediateSupervisor", "studyDate", "totalWorkingHours"]
-            .map(id => [id, document.getElementById(id).value]));
+        const fields = {
+            employeeName: combinedEmployeeName(),
+            employeeFirstName: employeeFirstName.value,
+            employeeLastName: employeeLastName.value,
+            departmentTeam: department.value,
+            positionRole: position.value,
+            immediateSupervisor: document.getElementById("immediateSupervisor").value,
+            studyDate: document.getElementById("studyDate").value,
+            totalWorkingHours: document.getElementById("totalWorkingHours").value
+        };
         const activities = allRows().map(row => Object.fromEntries([
             ["task", row.querySelector(".task-select").value], ["otherTask", row.querySelector(".other-task").value],
             ["startTime", row.querySelector(".start-time").value], ["endTime", row.querySelector(".end-time").value],
@@ -248,6 +274,7 @@
                 const field = document.getElementById(id);
                 if (field) field.value = value;
             }
+            restoreLegacyName(saved.fields?.employeeName);
             rows.replaceChildren();
             (saved.activities?.length ? saved.activities : [{}]).forEach(activity => addRow(activity));
             form.querySelectorAll('textarea[name="answers"]').forEach((field, index) => field.value = saved.answers?.[index] || "");
@@ -449,7 +476,7 @@
             }
             return;
         }
-        if (field.id !== "employeeName" && field.id !== "immediateSupervisor") return;
+        if (!["employeeFirstName", "employeeLastName", "immediateSupervisor"].includes(field.id)) return;
         const formatted = titleCaseName(field.value);
         if (formatted === field.value) return;
         field.value = formatted;

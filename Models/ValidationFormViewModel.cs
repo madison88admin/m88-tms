@@ -134,11 +134,44 @@ public sealed class ValidationFormViewModel : IValidatableObject
                 ? normalized
                 : fallback;
 
-    [Required]
     [StringLength(120)]
+    public string SupervisorName { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(60)]
     [RegularExpression(@"^[A-Z][A-Za-z]*(?:[ .'-][A-Z][A-Za-z]*)*$",
         ErrorMessage = "Use Title Case and letters only.")]
-    public string SupervisorName { get; set; } = string.Empty;
+    public string SupervisorFirstName { get; set; } = string.Empty;
+
+    [Required]
+    [StringLength(60)]
+    [RegularExpression(@"^[A-Z][A-Za-z]*(?:[ .'-][A-Z][A-Za-z]*)*$",
+        ErrorMessage = "Use Title Case and letters only.")]
+    public string SupervisorLastName { get; set; } = string.Empty;
+
+    public void EnsureNamePartsFromLegacy()
+    {
+        if ((!string.IsNullOrWhiteSpace(SupervisorFirstName) || !string.IsNullOrWhiteSpace(SupervisorLastName))
+            || string.IsNullOrWhiteSpace(SupervisorName))
+            return;
+
+        var name = SupervisorName.Trim();
+        var commaIndex = name.IndexOf(',');
+        if (commaIndex >= 0)
+        {
+            SupervisorLastName = name[..commaIndex].Trim();
+            SupervisorFirstName = name[(commaIndex + 1)..].Trim();
+            return;
+        }
+
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        SupervisorLastName = parts.Length > 1 ? parts[^1] : string.Empty;
+        SupervisorFirstName = parts.Length > 1 ? string.Join(' ', parts[..^1]) : name;
+    }
+
+    public void CombineNameParts() => SupervisorName = string.Join(' ',
+        new[] { SupervisorFirstName.Trim(), SupervisorLastName.Trim() }
+            .Where(value => value.Length > 0));
 
     [Required(ErrorMessage = "Select a department or team.")]
     public string Department { get; set; } = string.Empty;
