@@ -1,10 +1,11 @@
-using System.Net;
-using System.Net.Mail;
-using System.Net.Mime;
+using System.IO;
+using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
+using MailKit.Security;
 using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.Options;
+using MimeKit;
 using SupervisorValidation.Models;
 
 namespace SupervisorValidation.Services;
@@ -409,59 +410,82 @@ public sealed class EmailVerificationService(
                 : _email.Password;
         }
 
-        using var smtp = new SmtpClient(smtpHost, smtpPort)
-        {
-            EnableSsl = true,
-            UseDefaultCredentials = false,
-            Credentials = new NetworkCredential(smtpUser, smtpPass)
-        };
-
-        using var message = new MailMessage();
-
-        message.From = new MailAddress(fromAddress, "Madison88 Time & Motion Study");
-        message.To.Add(email);
+        var message = new MimeMessage();
+        message.From.Add(new MailboxAddress("Madison88 Time & Motion Study", fromAddress));
+        message.To.Add(MailboxAddress.Parse(email));
         message.Subject = subject;
-        message.SubjectEncoding = Encoding.UTF8;
-        message.BodyEncoding = Encoding.UTF8;
-        message.Body = textBody;
-        message.IsBodyHtml = false;
 
-        var htmlView = AlternateView.CreateAlternateViewFromString(htmlBody, Encoding.UTF8, "text/html");
+        var body = new BodyBuilder
+        {
+            TextBody = textBody,
+            HtmlBody = htmlBody
+        };
         var lightLogoPath = ResolveLogoPath("m88_logo.png");
         if (lightLogoPath is not null)
         {
-            var lightLogo = new LinkedResource(lightLogoPath, "image/png")
-            {
-                ContentId = "madison88-logo-light",
-                TransferEncoding = TransferEncoding.Base64
-            };
+            var lightLogo = body.LinkedResources.Add(lightLogoPath);
+            lightLogo.ContentId = "madison88-logo-light";
             lightLogo.ContentType.Name = "madison88-logo-light.png";
-            htmlView.LinkedResources.Add(lightLogo);
         }
         var darkLogoPath = ResolveLogoPath("m88logo.png");
         if (darkLogoPath is not null)
         {
-            var darkLogo = new LinkedResource(darkLogoPath, "image/png")
-            {
-                ContentId = "madison88-logo-dark",
-                TransferEncoding = TransferEncoding.Base64
-            };
+            var darkLogo = body.LinkedResources.Add(darkLogoPath);
+            darkLogo.ContentId = "madison88-logo-dark";
             darkLogo.ContentType.Name = "madison88-logo-dark.png";
-            htmlView.LinkedResources.Add(darkLogo);
         }
-        message.AlternateViews.Add(htmlView);
+        message.Body = body.ToMessageBody();
 
         cancellationToken.ThrowIfCancellationRequested();
 
+        using var smtp = new MailKit.Net.Smtp.SmtpClient();
         try
         {
-            await smtp.SendMailAsync(message, cancellationToken);
+            var secureSocketOptions = smtpPort == 465
+                ? SecureSocketOptions.SslOnConnect
+                : SecureSocketOptions.StartTls;
+            await smtp.ConnectAsync(smtpHost, smtpPort, secureSocketOptions, cancellationToken);
+            await smtp.AuthenticateAsync(smtpUser, smtpPass, cancellationToken);
+            await smtp.SendAsync(message, cancellationToken);
+            await smtp.DisconnectAsync(true, cancellationToken);
         }
-        catch (SmtpException exception)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch (MailKit.Net.Smtp.SmtpCommandException exception)
         {
             throw new EmailDeliveryException(
                 "The verification email could not be delivered. Check the SMTP settings and try again.",
-                exception.StatusCode,
+                ((int)exception.StatusCode).ToString(CultureInfo.InvariantCulture),
+                exception);
+        }
+        catch (MailKit.Net.Smtp.SmtpProtocolException exception)
+        {
+            throw new EmailDeliveryException(
+                "The verification email could not be delivered. Check the SMTP protocol and connection settings.",
+                "ProtocolError",
+                exception);
+        }
+        catch (MailKit.Security.AuthenticationException exception)
+        {
+            throw new EmailDeliveryException(
+                "The verification email could not be delivered. Check the SMTP login and SMTP key.",
+                "AuthenticationError",
+                exception);
+        }
+        catch (Exception exception) when (exception is IOException or System.Security.Authentication.AuthenticationException)
+        {
+            throw new EmailDeliveryException(
+                "The verification email could not be delivered. Check the SMTP connection settings and authorized server IP.",
+                "ConnectionError",
+                exception);
+        }
+        catch (Exception exception)
+        {
+            throw new EmailDeliveryException(
+                "The verification email could not be delivered. Check the SMTP connection, TLS, and authorized server IP.",
+                "ConnectionError",
                 exception);
         }
     }

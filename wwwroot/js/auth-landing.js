@@ -80,7 +80,10 @@
                 },
                 body: new URLSearchParams({ Email: checkedEmail })
             });
-            const result = await response.json();
+            const contentType = response.headers.get("content-type") || "";
+            const result = contentType.includes("application/json")
+                ? await response.json()
+                : { message: "The server returned an unexpected response while sending the verification email." };
             if (sequence !== emailCheckSequence || email.value.trim().toLowerCase() !== checkedEmail.toLowerCase()) return;
             if (response.ok && result.exists) {
                 emailError.textContent = result.message;
