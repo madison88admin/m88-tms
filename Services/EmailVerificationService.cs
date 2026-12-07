@@ -376,6 +376,7 @@ public sealed class EmailVerificationService(
         // via Email:Provider. Otherwise Brevo takes priority, then Supabase, then EmailSettings.
         string smtpHost, smtpUser, fromAddress, smtpPass;
         int smtpPort;
+        bool useBrevo = false;
 
         if (UsesMicrosoft365)
         {
@@ -387,7 +388,7 @@ public sealed class EmailVerificationService(
         }
         else
         {
-            var useBrevo = UsesBrevo && BrevoConfigured;
+            useBrevo = UsesBrevo && BrevoConfigured;
 
             smtpHost = useBrevo
                 ? (_brevoSmptHost ?? "smtp-relay.brevo.com")
@@ -438,19 +439,44 @@ public sealed class EmailVerificationService(
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        using var smtp = new MailKit.Net.Smtp.SmtpClient();
+        // Some hosting providers block outbound SMTP on port 587 while allowing
+        // Brevo's alternate submission port 2525. Try the configured port first,
+        // then fall back only when the connection itself fails. Authentication or
+        // send failures are not retried, so a message cannot be sent twice.
+        var ports = useBrevo && smtpPort == 587
+            ? new[] { 587, 2525 }
+            : new[] { smtpPort };
+        Exception? lastConnectionException = null;
         try
         {
-            // Brevo supports TLS 1.2 on STARTTLS/implicit TLS. Pinning this avoids
-            // incompatible protocol negotiation on older Windows/hosting stacks.
-            smtp.SslProtocols = System.Security.Authentication.SslProtocols.Tls12;
-            var secureSocketOptions = smtpPort == 465
-                ? SecureSocketOptions.SslOnConnect
-                : SecureSocketOptions.StartTls;
-            await smtp.ConnectAsync(smtpHost, smtpPort, secureSocketOptions, cancellationToken);
-            await smtp.AuthenticateAsync(smtpUser, smtpPass, cancellationToken);
-            await smtp.SendAsync(message, cancellationToken);
-            await smtp.DisconnectAsync(true, cancellationToken);
+            foreach (var candidatePort in ports)
+            {
+                using var smtp = new MailKit.Net.Smtp.SmtpClient();
+                // Brevo's SMTP relay supports TLS 1.2. Pinning the protocol avoids
+                // Windows hosting stacks that fail during automatic TLS negotiation
+                // with SEC_E_NO_CREDENTIALS or an otherwise opaque handshake error.
+                smtp.SslProtocols = System.Security.Authentication.SslProtocols.Tls12;
+                var secureSocketOptions = candidatePort == 465
+                    ? SecureSocketOptions.SslOnConnect
+                    : SecureSocketOptions.StartTls;
+
+                try
+                {
+                    await smtp.ConnectAsync(smtpHost, candidatePort, secureSocketOptions, cancellationToken);
+                }
+                catch (Exception exception) when (IsConnectionFailure(exception) && candidatePort != ports[^1])
+                {
+                    lastConnectionException = exception;
+                    continue;
+                }
+
+                await smtp.AuthenticateAsync(smtpUser, smtpPass, cancellationToken);
+                await smtp.SendAsync(message, cancellationToken);
+                await smtp.DisconnectAsync(true, cancellationToken);
+                return;
+            }
+
+            throw lastConnectionException ?? new IOException("The SMTP server could not be reached.");
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
@@ -470,6 +496,13 @@ public sealed class EmailVerificationService(
                 "ProtocolError",
                 exception);
         }
+        catch (MailKit.Security.SslHandshakeException exception)
+        {
+            throw new EmailDeliveryException(
+                "The verification email could not be delivered because the SMTP TLS handshake failed. Check the server certificate store, TLS-inspecting security software, and Brevo relay settings.",
+                "TlsHandshakeError",
+                exception);
+        }
         catch (MailKit.Security.AuthenticationException exception)
         {
             throw new EmailDeliveryException(
@@ -477,20 +510,42 @@ public sealed class EmailVerificationService(
                 "AuthenticationError",
                 exception);
         }
+        catch (Exception exception) when (IsWindowsTlsCredentialFailure(exception))
+        {
+            throw new EmailDeliveryException(
+                "The verification email could not be delivered because Windows could not create TLS credentials. Repair the server certificate store or TLS-inspecting security software, then restart the application.",
+                "TlsCredentialError",
+                exception);
+        }
         catch (Exception exception) when (exception is IOException or System.Security.Authentication.AuthenticationException)
         {
             throw new EmailDeliveryException(
-                "The verification email could not be delivered. Check the SMTP connection settings and authorized server IP.",
+                $"The verification email could not be delivered because the SMTP server could not be reached on port(s) {string.Join(", ", ports)}. Check outbound SMTP access and the authorized server IP.",
                 "ConnectionError",
                 exception);
         }
         catch (Exception exception)
         {
             throw new EmailDeliveryException(
-                "The verification email could not be delivered. Check the SMTP connection, TLS, and authorized server IP.",
+                $"The verification email could not be delivered through {smtpHost}:{string.Join("/", ports)}. Check outbound SMTP access, TLS, and the authorized server IP.",
                 "ConnectionError",
                 exception);
         }
+    }
+
+    private static bool IsConnectionFailure(Exception exception) =>
+        exception is IOException
+        or TimeoutException
+        or System.Net.Sockets.SocketException
+        or System.Security.Authentication.AuthenticationException
+        or MailKit.Security.SslHandshakeException
+        or MailKit.Net.Smtp.SmtpProtocolException;
+
+    private static bool IsWindowsTlsCredentialFailure(Exception exception)
+    {
+        var details = exception.ToString();
+        return details.Contains("SEC_E_NO_CREDENTIALS", StringComparison.OrdinalIgnoreCase)
+            || details.Contains("No credentials are available in the security package", StringComparison.OrdinalIgnoreCase);
     }
 
     private string? ResolveLogoPath(string fileName)
