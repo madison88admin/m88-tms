@@ -19,6 +19,22 @@ dotnet user-secrets set "Otp:ResendCooldownSeconds" "60"
 
 For Gmail, use an app password when required by the account; do not use your normal account password. For another mail provider, use its SMTP host, port, and credentials. Keep all credentials and signing keys out of source control. For deployment, set `EmailSettings__Host`, `EmailSettings__Port`, `EmailSettings__Email`, `EmailSettings__Password`, and `Otp__SigningKey` in the hosting platform's secret store.
 
+### Brevo SMTP
+
+To use Brevo for OTP delivery locally, configure the SMTP login separately from the verified sender address. The SMTP password is the full value of an active Brevo SMTP key, not the key name, masked suffix, or a Brevo API key:
+
+```powershell
+dotnet user-secrets set "Email:Provider" "Brevo"
+dotnet user-secrets set "Brevo:SmtpHost" "smtp-relay.brevo.com"
+dotnet user-secrets set "Brevo:SmtpPort" "587"
+dotnet user-secrets set "Brevo:SmtpLogin" "c1bd31001@smtp-brevo.com"
+dotnet user-secrets set "Brevo:SmtpEmail" "it@madison88.com"
+dotnet user-secrets set "Brevo:SmtpPassword" "PASTE_THE_FULL_SMTP_KEY_LOCALLY"
+dotnet user-secrets set "Otp:SigningKey" "YOUR_RANDOM_SECRET_AT_LEAST_32_BYTES"
+```
+
+For deployment, use the equivalent environment variables with double underscores: `Email__Provider`, `Brevo__SmtpHost`, `Brevo__SmtpPort`, `Brevo__SmtpLogin`, `Brevo__SmtpEmail`, `Brevo__SmtpPassword`, and `Otp__SigningKey`. The sender address must be verified in Brevo, and the hosting server's public outbound IP must be authorized in Brevo when SMTP IP restrictions are enabled.
+
 ## Supabase Auth configuration
 
 Configure the actual project API URL (for example, `https://<project-ref>.supabase.co`), `Supabase:AnonKey`, and server-only `Supabase:ServiceRoleKey`. Do not use the Supabase dashboard URL for `Supabase:Url`. Keep the service-role key only in User Secrets or deployment secrets; it is used to check the Auth user list and create email-confirmed users after OTP verification.

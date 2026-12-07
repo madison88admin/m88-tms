@@ -47,7 +47,7 @@
         }
 
         const destination = new URL(link.href);
-        const pagination = link.closest("nav")?.getAttribute("aria-label")?.toLowerCase().includes("pagination");
+        const pagination = link.closest(".admin-pagination") !== null;
         if (destination.searchParams.has("page") || pagination) {
             savePosition();
         }

@@ -358,7 +358,7 @@
                             {
                                 <div class="admin-pagination" aria-label="Audit trail pagination">
                                     <span>Page @Model.AuditPage of @Model.AuditPageCount</span>
-                                    <nav>
+                                    <nav aria-label="Audit trail pagination">
                                         @if (Model.AuditPage > 1)
                                         {
                                             <a asp-route="AdminDashboardPage"

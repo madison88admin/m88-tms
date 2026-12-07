@@ -273,8 +273,8 @@
                             <td>@entry.CreatedAt.ToLocalTime().ToString("yyyy-MM-dd HH:mm")</td>
                             <td>
                                 <div class="admin-row-actions">
-                                    <a class="admin-badge" target="_self"
-                                       href="@Url.RouteUrl("AdminReportEntryPage", new { type = entry.Type, id = entry.Id })">View</a>
+                                    <a class="admin-badge" asp-route="AdminReportEntryPage"
+                                       asp-route-type="@entry.Type" asp-route-id="@entry.Id">View</a>
                                     <a class="admin-badge" asp-route="AdminReportEntryPdf"
                                        asp-route-type="@entry.Type" asp-route-id="@entry.Id">PDF</a>
                                     <a class="admin-badge" asp-route="AdminReportEntryCsv"
