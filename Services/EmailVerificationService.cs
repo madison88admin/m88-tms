@@ -441,6 +441,9 @@ public sealed class EmailVerificationService(
         using var smtp = new MailKit.Net.Smtp.SmtpClient();
         try
         {
+            // Brevo supports TLS 1.2 on STARTTLS/implicit TLS. Pinning this avoids
+            // incompatible protocol negotiation on older Windows/hosting stacks.
+            smtp.SslProtocols = System.Security.Authentication.SslProtocols.Tls12;
             var secureSocketOptions = smtpPort == 465
                 ? SecureSocketOptions.SslOnConnect
                 : SecureSocketOptions.StartTls;

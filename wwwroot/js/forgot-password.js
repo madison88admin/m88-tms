@@ -54,7 +54,8 @@
                     showStatus("Too many requests. Please wait before requesting another OTP.", false);
                     startCooldown(Number(result.retryAfterSeconds) || 60);
                 } else {
-                    showStatus(result.message || "The OTP could not be sent. Try again later.", false);
+                    const smtpStatus = result.smtpStatus ? ` (SMTP status: ${result.smtpStatus})` : "";
+                    showStatus((result.message || "The OTP could not be sent. Try again later.") + smtpStatus, false);
                     button.disabled = false;
                 }
                 return;

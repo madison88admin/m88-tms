@@ -30,10 +30,10 @@ public sealed class AuthController(
         return View();
     }
 
-    [HttpGet("/madison88-tms-login", Name = "LoginPage")]
+    [HttpGet("/login", Name = "LoginPage")]
     public IActionResult Landing([FromQuery] string? returnUrl) => View(new LoginViewModel { ReturnUrl = returnUrl });
 
-    [HttpPost("/madison88-tms-login")]
+    [HttpPost("/login")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Landing(LoginViewModel model, CancellationToken cancellationToken)
@@ -187,7 +187,7 @@ public sealed class AuthController(
         {
             logger.LogError(exception, "SMTP delivery of a password reset OTP failed.");
             return StatusCode(StatusCodes.Status503ServiceUnavailable,
-                new { message = "The email could not be sent. Please try again later." });
+                new { message = exception.Message, smtpStatus = exception.SmtpStatusCode });
         }
         catch (HttpRequestException exception)
         {
