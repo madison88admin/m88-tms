@@ -5,6 +5,23 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+        (() => {
+            const root = document.documentElement;
+            let theme = null;
+            try {
+                theme = localStorage.getItem("madison88-theme");
+            } catch {
+                // Use the system preference when local storage is unavailable.
+            }
+
+            if (theme !== "light" && theme !== "dark") {
+                theme = window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+            }
+
+            root.dataset.theme = theme;
+        })();
+    </script>
     <title>@ViewData["Title"] | Madison88 Admin</title>
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/role-theme.css" asp-append-version="true" />
@@ -143,11 +160,11 @@
     <form id="logoutForm" asp-route="LogoutPage" method="post" hidden>@Html.AntiForgeryToken()</form>
     <link rel="stylesheet" href="~/css/confirmation-dialog.css" asp-append-version="true" />
 
-    <script src="~/js/confirmation-dialog.js" asp-append-version="true"></script>
-    <script src="~/js/auto-dismiss.js" asp-append-version="true"></script>
-    <script src="~/js/admin-account.js" asp-append-version="true"></script>
-    <script src="~/js/admin-sidebar.js" asp-append-version="true"></script>
-    <script src="~/js/admin-scroll-position.js" asp-append-version="true"></script>
+    <script src="~/js/confirmation-dialog.js" asp-append-version="true" defer></script>
+    <script src="~/js/auto-dismiss.js" asp-append-version="true" defer></script>
+    <script src="~/js/admin-account.js" asp-append-version="true" defer></script>
+    <script src="~/js/admin-sidebar.js" asp-append-version="true" defer></script>
+    <script src="~/js/admin-scroll-position.js" asp-append-version="true" defer></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 

@@ -116,8 +116,20 @@ builder.Services.AddRateLimiter(options =>
             cancellationToken);
     };
 });
-builder.Services.AddHttpClient<ISupabaseAuthService, SupabaseAuthService>();
-builder.Services.AddHttpClient<IValidationSubmissionService, SupabaseValidationSubmissionService>();
+builder.Services.AddHttpClient(nameof(SupabaseRestStore), client =>
+{
+    // A failed reporting/audit dependency must not leave the admin page waiting
+    // for the default long HttpClient timeout.
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddHttpClient<ISupabaseAuthService, SupabaseAuthService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
+builder.Services.AddHttpClient<IValidationSubmissionService, SupabaseValidationSubmissionService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(15);
+});
 builder.Services.AddScoped<IAuditLogService, AuditLogService>();
 builder.Services.AddScoped<IAdminAccountStore, AdminAccountStore>();
 builder.Services.AddScoped<IAccountAccessGuard, AccountAccessGuard>();
@@ -129,7 +141,7 @@ builder.Services.AddAuthentication("SupervisorCookie")
     .AddCookie("SupervisorCookie", options =>
     {
         options.LoginPath = "/login";
-        options.AccessDeniedPath = "/madison88-tms-access-denied";
+        options.AccessDeniedPath = "/access-denied";
         options.Cookie.Name = "SupervisorValidation.Auth";
         options.Cookie.HttpOnly = true;
         options.Cookie.SameSite = SameSiteMode.Lax;

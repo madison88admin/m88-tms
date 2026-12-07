@@ -35,7 +35,7 @@ public sealed class AdminController(
         "Admin / User Management"
     ];
 
-    [HttpGet("/madison88-tms-admin", Name = "AdminDashboardPage")]
+    [HttpGet("/admin", Name = "AdminDashboardPage")]
     public async Task<IActionResult> Dashboard(
         [FromQuery] string? dashboard = "general",
         [FromQuery] int auditPage = 1,
@@ -259,7 +259,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/employees", Name = "AdminEmployeesPage")]
+    [HttpGet("/admin/employees", Name = "AdminEmployeesPage")]
     public async Task<IActionResult> Employees(
         [FromQuery] string? department,
         [FromQuery] string? q,
@@ -332,7 +332,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpPost("/madison88-tms-admin/employees/add", Name = "AdminCreateEmployee")]
+    [HttpPost("/admin/employees/add", Name = "AdminCreateEmployee")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> CreateEmployee(
@@ -405,7 +405,7 @@ public sealed class AdminController(
         return RedirectToRoute("AdminEmployeesPage");
     }
 
-    [HttpGet("/madison88-tms-admin/departments", Name = "AdminDepartmentsPage")]
+    [HttpGet("/admin/departments", Name = "AdminDepartmentsPage")]
     public async Task<IActionResult> Departments(CancellationToken cancellationToken, [FromQuery] int page = 1)
     {
         var data = await LoadAsync(cancellationToken);
@@ -445,7 +445,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/audit", Name = "AdminAuditPage")]
+    [HttpGet("/admin/audit", Name = "AdminAuditPage")]
     public async Task<IActionResult> Audit(
         [FromQuery] string? email,
         [FromQuery] string? action,
@@ -504,7 +504,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/audit/pdf", Name = "AdminAuditPdf")]
+    [HttpGet("/admin/audit/pdf", Name = "AdminAuditPdf")]
     public async Task<IActionResult> AuditPdf(
         [FromQuery] string? category,
         [FromQuery] string? userType,
@@ -545,7 +545,7 @@ public sealed class AdminController(
         return File(bytes, "application/pdf", $"Madison88_AuditLog_{DateTimeOffset.UtcNow:yyyyMMdd_HHmm}.pdf");
     }
 
-    [HttpGet("/madison88-tms-admin/audit/csv", Name = "AdminAuditCsv")]
+    [HttpGet("/admin/audit/csv", Name = "AdminAuditCsv")]
     public async Task<IActionResult> AuditCsv(
         [FromQuery] string? category,
         [FromQuery] string? userType,
@@ -650,7 +650,7 @@ public sealed class AdminController(
         return string.Join(" | ", parts);
     }
 
-    [HttpGet("/madison88-tms-admin/acceptance", Name = "AdminAcceptancePage")]
+    [HttpGet("/admin/acceptance", Name = "AdminAcceptancePage")]
     public async Task<IActionResult> Acceptance(CancellationToken cancellationToken)
     {
         var model = new AdminAcceptanceViewModel
@@ -665,7 +665,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/settings", Name = "AdminSettingsPage")]
+    [HttpGet("/admin/settings", Name = "AdminSettingsPage")]
     public async Task<IActionResult> Settings(CancellationToken cancellationToken)
     {
         var document = await settings.GetAsync(cancellationToken);
@@ -673,7 +673,7 @@ public sealed class AdminController(
         return View(AdminSettingsViewModel.From(document, settings.HasPersistedSettings, settings.StorageWarning));
     }
 
-    [HttpPost("/madison88-tms-admin/settings/save", Name = "AdminSaveSettings")]
+    [HttpPost("/admin/settings/save", Name = "AdminSaveSettings")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> SaveSettings(AdminSettingsPostModel model, CancellationToken cancellationToken)
@@ -703,7 +703,7 @@ public sealed class AdminController(
         return RedirectToRoute("AdminSettingsPage");
     }
 
-    [HttpPost("/madison88-tms-admin/settings/section-save", Name = "AdminSaveSettingsSection")]
+    [HttpPost("/admin/settings/section-save", Name = "AdminSaveSettingsSection")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> SaveSettingsSection(
@@ -742,7 +742,7 @@ public sealed class AdminController(
         return RedirectToRoute("AdminSettingsPage");
     }
 
-    [HttpGet("/madison88-tms-admin/user-maintenance", Name = "AdminUserMaintenancePage")]
+    [HttpGet("/admin/user-maintenance", Name = "AdminUserMaintenancePage")]
     public async Task<IActionResult> UserMaintenance(
         [FromQuery] string? accountType,
         [FromQuery] string? department,
@@ -760,7 +760,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpPost("/madison88-tms-admin/user-maintenance/add", Name = "AdminCreateManagedUser")]
+    [HttpPost("/admin/user-maintenance/add", Name = "AdminCreateManagedUser")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> CreateManagedUser(
@@ -844,7 +844,7 @@ public sealed class AdminController(
         return RedirectToRoute("AdminUserMaintenancePage");
     }
 
-    [HttpPost("/madison88-tms-admin/user-maintenance/update", Name = "AdminUpdateManagedUser")]
+    [HttpPost("/admin/user-maintenance/update", Name = "AdminUpdateManagedUser")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> UpdateManagedUser(
@@ -941,7 +941,7 @@ public sealed class AdminController(
         return RedirectToRoute("AdminUserMaintenancePage");
     }
 
-    [HttpGet("/madison88-tms-admin/reports", Name = "AdminReportsPage")]
+    [HttpGet("/admin/reports", Name = "AdminReportsPage")]
     public async Task<IActionResult> Reports(
         [FromQuery] string? type,
         [FromQuery] string? q,
@@ -1025,7 +1025,7 @@ public sealed class AdminController(
         return View(model);
     }
 
-    [HttpGet("/madison88-tms-admin/reports/export/pdf", Name = "AdminReportsPdf")]
+    [HttpGet("/admin/reports/export/pdf", Name = "AdminReportsPdf")]
     public async Task<IActionResult> ExportReportsPdf(
         [FromQuery] string? type,
         [FromQuery] string? q,
@@ -1063,7 +1063,7 @@ public sealed class AdminController(
             $"Madison88_{ExcelWorkbookBuilder.ExcelFileToken(title)}_{DateTimeOffset.UtcNow:yyyyMMdd}.pdf");
     }
 
-    [HttpGet("/madison88-tms-admin/reports/export/csv", Name = "AdminReportsCsv")]
+    [HttpGet("/admin/reports/export/csv", Name = "AdminReportsCsv")]
     public async Task<IActionResult> ExportReportsCsv(
         [FromQuery] string? type,
         [FromQuery] string? q,
@@ -1097,7 +1097,7 @@ public sealed class AdminController(
             $"Madison88_{ExcelWorkbookBuilder.ExcelFileToken(title)}_{DateTimeOffset.UtcNow:yyyyMMdd}.csv");
     }
 
-    [HttpGet("/madison88-tms-admin/reports/employee-directory/pdf", Name = "AdminEmployeeDirectoryPdf")]
+    [HttpGet("/admin/reports/employee-directory/pdf", Name = "AdminEmployeeDirectoryPdf")]
     public async Task<IActionResult> ExportEmployeeDirectoryPdf(CancellationToken cancellationToken)
     {
         var data = await LoadAsync(cancellationToken);
@@ -1120,7 +1120,7 @@ public sealed class AdminController(
             $"Madison88_EmployeeDirectory_{DateTimeOffset.UtcNow:yyyyMMdd}.pdf");
     }
 
-    [HttpGet("/madison88-tms-admin/reports/employee-directory/csv", Name = "AdminEmployeeDirectoryCsv")]
+    [HttpGet("/admin/reports/employee-directory/csv", Name = "AdminEmployeeDirectoryCsv")]
     public async Task<IActionResult> ExportEmployeeDirectoryCsv(CancellationToken cancellationToken)
     {
         var data = await LoadAsync(cancellationToken);
@@ -1176,7 +1176,7 @@ public sealed class AdminController(
             .ToArray();
     }
 
-    [HttpGet("/madison88-tms-admin/reports/{type}/{id:guid}", Name = "AdminReportEntryPage")]
+    [HttpGet("/admin/reports/{type}/{id:guid}", Name = "AdminReportEntryPage")]
     public async Task<IActionResult> ReportEntry(string type, Guid id, CancellationToken cancellationToken)
     {
         var data = await LoadAsync(cancellationToken);
@@ -1190,7 +1190,7 @@ public sealed class AdminController(
         return View("ReportEntry", detail);
     }
 
-    [HttpGet("/madison88-tms-admin/reports/{type}/{id:guid}/pdf", Name = "AdminReportEntryPdf")]
+    [HttpGet("/admin/reports/{type}/{id:guid}/pdf", Name = "AdminReportEntryPdf")]
     public async Task<IActionResult> ExportReportEntryPdf(string type, Guid id, CancellationToken cancellationToken)
     {
         var data = await LoadAsync(cancellationToken);
@@ -1207,7 +1207,7 @@ public sealed class AdminController(
             $"Madison88_Report_{entry.Type}_{token}_{DateTimeOffset.UtcNow:yyyyMMdd}.pdf");
     }
 
-    [HttpGet("/madison88-tms-admin/reports/{type}/{id:guid}/csv", Name = "AdminReportEntryCsv")]
+    [HttpGet("/admin/reports/{type}/{id:guid}/csv", Name = "AdminReportEntryCsv")]
     public async Task<IActionResult> ExportReportEntryCsv(string type, Guid id, CancellationToken cancellationToken)
     {
         var data = await LoadAsync(cancellationToken);
@@ -1224,7 +1224,7 @@ public sealed class AdminController(
             $"Madison88_Report_{entry.Type}_{token}_{DateTimeOffset.UtcNow:yyyyMMdd}.csv");
     }
 
-    [HttpGet("/madison88-tms-admin/export/employees", Name = "AdminExportEmployees")]
+    [HttpGet("/admin/export/employees", Name = "AdminExportEmployees")]
     public async Task<IActionResult> ExportEmployees(
         [FromQuery] string? department,
         CancellationToken cancellationToken)
@@ -1281,11 +1281,11 @@ public sealed class AdminController(
         return File(bytes, ExcelContentType, $"Madison88_EmployeeData_{token}_{DateTimeOffset.UtcNow:yyyyMMdd}.xlsx");
     }
 
-    [HttpGet("/madison88-tms-admin/export/department/{department}", Name = "AdminExportDepartment")]
+    [HttpGet("/admin/export/department/{department}", Name = "AdminExportDepartment")]
     public Task<IActionResult> ExportDepartment([FromRoute] string department, CancellationToken cancellationToken) =>
         ExportEmployees(department, cancellationToken);
 
-    [HttpGet("/madison88-tms-admin/export/audit", Name = "AdminExportAudit")]
+    [HttpGet("/admin/export/audit", Name = "AdminExportAudit")]
     public async Task<IActionResult> ExportAudit(
         [FromQuery] string? email,
         [FromQuery] string? action,
@@ -1584,7 +1584,7 @@ public sealed class AdminController(
         {
             accounts = await auth.ListAccountsAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             logger.LogError(exception, "Administrator account directory could not be loaded from Supabase.");
             warning = "The account directory could not be loaded from Supabase. Check the service role key and hosting email settings.";
@@ -1594,7 +1594,7 @@ public sealed class AdminController(
         {
             employeeSubmissions = await submissions.ListAllEmployeeSubmissionsAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             logger.LogError(exception, "Administrator employee responses could not be loaded from Supabase.");
             warning ??= "Employee responses could not be loaded from Supabase.";
@@ -1604,7 +1604,7 @@ public sealed class AdminController(
         {
             supervisorSubmissions = await submissions.ListAllSupervisorSubmissionsAsync(cancellationToken);
         }
-        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException)
+        catch (Exception exception) when (exception is HttpRequestException or InvalidOperationException or JsonException or TaskCanceledException)
         {
             logger.LogWarning(exception, "Administrator supervisor responses could not be loaded from Supabase.");
         }

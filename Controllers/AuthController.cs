@@ -21,7 +21,7 @@ public sealed class AuthController(
     private const string PasswordResetTicketCookie = "Madison88.PasswordResetTicket";
     private readonly OtpOptions _otp = otpOptions.Value;
 
-    [HttpGet("/madison88-tms-access-denied", Name = "AccessDeniedPage")]
+    [HttpGet("/access-denied", Name = "AccessDeniedPage")]
     public IActionResult AccessDenied()
     {
         ViewData["HasEmployeeFormsRole"] = User.HasClaim("account_type", "Supervisor")
@@ -136,10 +136,10 @@ public sealed class AuthController(
         }
     }
 
-    [HttpGet("/madison88-tms-forgotpassword", Name = "ForgotPasswordPage")]
+    [HttpGet("/forgotpassword", Name = "ForgotPasswordPage")]
     public IActionResult ForgotPassword() => View(new ForgotPasswordViewModel());
 
-    [HttpPost("/madison88-tms-forgotpassword", Name = "PasswordResetOtpRequest")]
+    [HttpPost("/forgotpassword", Name = "PasswordResetOtpRequest")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-recovery-request")]
     public async Task<IActionResult> SendPasswordResetOtp([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
@@ -203,7 +203,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost("/madison88-tms-forgotpassword/verify", Name = "PasswordResetOtpVerify")]
+    [HttpPost("/forgotpassword/verify", Name = "PasswordResetOtpVerify")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> VerifyPasswordResetOtp([FromForm] PasswordResetOtpVerificationViewModel model, CancellationToken cancellationToken)
@@ -261,7 +261,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpGet("/madison88-tms-resetpassword", Name = "ResetPasswordPage")]
+    [HttpGet("/resetpassword", Name = "ResetPasswordPage")]
     public IActionResult ResetPassword()
     {
         SetPasswordResetSecurityHeaders();
@@ -272,7 +272,7 @@ public sealed class AuthController(
         return View(new ResetPasswordViewModel());
     }
 
-    [HttpPost("/madison88-tms-resetpassword")]
+    [HttpPost("/resetpassword")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("password-reset")]
     public async Task<IActionResult> ResetPassword(ResetPasswordViewModel model, CancellationToken cancellationToken)
@@ -340,10 +340,10 @@ public sealed class AuthController(
         }
     }
 
-    [HttpGet("/madison88-tms-registration", Name = "RegistrationPage")]
+    [HttpGet("/registration", Name = "RegistrationPage")]
     public IActionResult Register() => View(new RegistrationViewModel());
 
-    [HttpPost("/madison88-tms-registration/check-email", Name = "RegistrationEmailCheck")]
+    [HttpPost("/registration/check-email", Name = "RegistrationEmailCheck")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("otp")]
     public async Task<IActionResult> CheckRegistrationEmail([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
@@ -376,7 +376,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost("/madison88-tms-registration/send-code", Name = "RegistrationCodeSend")]
+    [HttpPost("/registration/send-code", Name = "RegistrationCodeSend")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("otp")]
     public async Task<IActionResult> SendRegistrationCode([FromForm] RegistrationCodeRequest model, CancellationToken cancellationToken)
@@ -413,7 +413,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost("/madison88-tms-registration")]
+    [HttpPost("/registration")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Register(RegistrationViewModel model, CancellationToken cancellationToken)
@@ -473,7 +473,7 @@ public sealed class AuthController(
         }
     }
 
-    [HttpPost("/madison88-tms-logout", Name = "LogoutPage")]
+    [HttpPost("/logout", Name = "LogoutPage")]
     [ValidateAntiForgeryToken]
     [EnableRateLimiting("form-actions")]
     public async Task<IActionResult> Logout()
@@ -493,17 +493,20 @@ public sealed class AuthController(
         Response.Headers["Cache-Control"] = "no-store";
         Response.Headers["Referrer-Policy"] = "no-referrer";
     }
-    private bool IsAllowedReturnUrl(string? returnUrl, string accountType)    {        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))            return false;        var path = returnUrl.Split('?', '#')[0];        return accountType switch        {            "Employee" => path.Equals("/madison88-tms-employeeform", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-myforms", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-formdetails", StringComparison.OrdinalIgnoreCase)
-                        || path.StartsWith("/madison88-tms/editform/", StringComparison.OrdinalIgnoreCase),            "Supervisor" or "Manager" => path.Equals("/madison88-tms-supervisorform", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-managerform", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-myforms", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-employeeforms", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-employeeforms-pdf", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-employeeforms-excel", StringComparison.OrdinalIgnoreCase)
-                        || path.Equals("/madison88-tms-formdetails", StringComparison.OrdinalIgnoreCase)
-                        || path.StartsWith("/madison88-tms/editform/", StringComparison.OrdinalIgnoreCase),            "Admin" => path.Equals("/madison88-tms-admin", StringComparison.OrdinalIgnoreCase),            _ => false        };    }
+    private bool IsAllowedReturnUrl(string? returnUrl, string accountType)    {        if (string.IsNullOrWhiteSpace(returnUrl) || !Url.IsLocalUrl(returnUrl))            return false;        var path = returnUrl.Split('?', '#')[0];        return accountType switch        {            "Employee" => path.Equals("/employeeform", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/myforms", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/formdetails", StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith("/editform/", StringComparison.OrdinalIgnoreCase),
+            "Supervisor" or "Manager" => path.Equals("/supervisorform", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/managerform", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/myforms", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/employeeforms", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/employeeforms-pdf", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/employeeforms-excel", StringComparison.OrdinalIgnoreCase)
+                        || path.Equals("/formdetails", StringComparison.OrdinalIgnoreCase)
+                        || path.StartsWith("/editform/", StringComparison.OrdinalIgnoreCase),
+            "Admin" => path.Equals("/admin", StringComparison.OrdinalIgnoreCase),
+            _ => false        };    }
 }
 
 public sealed class RegistrationCodeRequest
