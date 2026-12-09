@@ -554,7 +554,11 @@ public sealed class SupabaseAuthService(HttpClient http, IOptions<SupabaseOption
     private static void AddHeaders(HttpRequestMessage request, string apiKey)
     {
         request.Headers.Add("apikey", apiKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
+        // New Supabase publishable/secret keys are opaque sb_* API keys, not JWTs.
+        // Sending them as Bearer credentials can make the gateway reject the request
+        // as an invalid JWT. Keep the Bearer header only for legacy JWT keys.
+        if (!apiKey.StartsWith("sb_", StringComparison.OrdinalIgnoreCase))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", apiKey);
         request.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
     }
 

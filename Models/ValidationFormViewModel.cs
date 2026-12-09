@@ -256,6 +256,12 @@ public sealed class ValidationFormViewModel : IValidatableObject
                 yield return new ValidationResult("Select a valid work mode.", [prefix + nameof(row.WorkMode)]);
             }
 
+            if (string.Equals(row.Task, "Other task", StringComparison.OrdinalIgnoreCase)
+                && string.IsNullOrWhiteSpace(row.OtherTask))
+            {
+                yield return new ValidationResult("Describe the other task.", [prefix + nameof(row.OtherTask)]);
+            }
+
             if (!BasisOptions.Contains(row.Basis, StringComparer.OrdinalIgnoreCase))
             {
                 yield return new ValidationResult("Select a valid basis.", [prefix + nameof(row.Basis)]);
@@ -274,6 +280,9 @@ public sealed class ValidationTaskRow
     [Required]
     [StringLength(1000)]
     public string Task { get; set; } = string.Empty;
+
+    [StringLength(1000)]
+    public string? OtherTask { get; set; }
 
     [Required]
     [Range(typeof(decimal), "1", "100")]

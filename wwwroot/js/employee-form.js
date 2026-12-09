@@ -126,7 +126,7 @@
     function rowMarkup(index, initial = {}) {
         const prefix = `activities[${index}]`;
         return `<tr class="activity-row">
-            <td><select class="task-select" name="${prefix}.Task" required aria-label="Core task">${taskOptionsMarkup(initial.task || "")}</select><input class="other-task" name="${prefix}.OtherTask" placeholder="Describe the other task" aria-label="Specify other task" hidden></td>
+            <td><select class="task-select" name="${prefix}.Task" required aria-label="Core task">${taskOptionsMarkup(initial.task || "")}</select><input class="other-task" name="${prefix}.OtherTask" maxlength="1000" placeholder="Describe the other task" aria-label="Specify other task" hidden></td>
             <td><input type="time" class="start-time" name="${prefix}.StartTime" placeholder="Select a start time" required aria-label="Start time"></td>
             <td><input type="time" class="end-time" name="${prefix}.EndTime" placeholder="Select an end time" required aria-label="End time"></td>
             <td><select name="${prefix}.Frequency" required aria-label="Frequency">${selectOptions(configuredFrequencies, "Choose frequency")}</select></td>

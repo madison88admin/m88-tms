@@ -160,7 +160,7 @@ else if (validationForm is not null)
                             var row = validationForm.Rows[index];
                             <tr>
                                 <td>@(index + 1)</td>
-                                <td>@Display(row.Task)</td>
+                                <td>@Display(row.Task == "Other task" && !string.IsNullOrWhiteSpace(row.OtherTask) ? row.OtherTask : row.Task)</td>
                                 <td>@row.TaskPercentage.ToString("0.#", CultureInfo.InvariantCulture)%</td>
                                 <td>@Display(row.Frequency)</td>
                                 <td>@row.VolumePerDay</td>

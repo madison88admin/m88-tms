@@ -772,7 +772,11 @@ public class HomeController : Controller
         }
         foreach (var row in model.Rows)
         {
-            rows.Append("<tr><td>").Append(E(Display(row.Task))).Append("</td><td>")
+            var taskDisplay = string.Equals(row.Task, "Other task", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(row.OtherTask)
+                    ? row.OtherTask
+                    : row.Task;
+            rows.Append("<tr><td>").Append(E(Display(taskDisplay))).Append("</td><td>")
                 .Append(E(Format(row.TaskPercentage))).Append("%</td><td>")
                 .Append(E(Display(row.Frequency))).Append("</td><td>")
                 .Append(E(Format(row.VolumePerDay))).Append("</td><td>")

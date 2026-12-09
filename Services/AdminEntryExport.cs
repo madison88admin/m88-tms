@@ -53,7 +53,11 @@ public static class AdminEntryPdfBuilder
             for (var index = 0; index < form.Rows.Count; index++)
             {
                 var row = form.Rows[index];
-                writer.Paragraph($"Task {index + 1}: {Display(row.Task)}", 9.5f, true);
+                var taskDisplay = string.Equals(row.Task, "Other task", StringComparison.OrdinalIgnoreCase)
+                    && !string.IsNullOrWhiteSpace(row.OtherTask)
+                        ? row.OtherTask
+                        : row.Task;
+                writer.Paragraph($"Task {index + 1}: {Display(taskDisplay)}", 9.5f, true);
                 writer.Field("Task percentage", $"{row.TaskPercentage:0.#}%");
                 writer.Field("Frequency / Volume", $"{Display(row.Frequency)} / {row.VolumePerDay.ToString(CultureInfo.InvariantCulture)}");
                 writer.Field("Average minutes", row.AverageMinutes.ToString(CultureInfo.InvariantCulture));
@@ -311,7 +315,11 @@ public static class AdminEntryCsvBuilder
         {
             var row = validationForm.Rows[index];
             var prefix = $"Task {index + 1}";
-            lines.Add(Csv("Validation", prefix + " task", row.Task));
+            var taskDisplay = string.Equals(row.Task, "Other task", StringComparison.OrdinalIgnoreCase)
+                && !string.IsNullOrWhiteSpace(row.OtherTask)
+                    ? row.OtherTask
+                    : row.Task;
+            lines.Add(Csv("Validation", prefix + " task", taskDisplay));
             lines.Add(Csv("Validation", prefix + " task percentage", row.TaskPercentage.ToString("0.##", CultureInfo.InvariantCulture)));
             lines.Add(Csv("Validation", prefix + " frequency", row.Frequency));
             lines.Add(Csv("Validation", prefix + " volume per day", row.VolumePerDay.ToString(CultureInfo.InvariantCulture)));

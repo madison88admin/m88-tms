@@ -43,7 +43,8 @@ public sealed class SupabaseRestStore(IHttpClientFactory httpFactory, IOptions<S
     {
         var request = new HttpRequestMessage(method, new Uri(new Uri(_settings.Url), $"/rest/v1/{tableAndQuery}"));
         request.Headers.Add("apikey", _settings.ServiceRoleKey);
-        request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
+        if (!_settings.ServiceRoleKey.StartsWith("sb_", StringComparison.OrdinalIgnoreCase))
+            request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", _settings.ServiceRoleKey);
         if (payload is not null) request.Content = JsonContent.Create(payload);
         if (!string.IsNullOrWhiteSpace(prefer)) request.Headers.TryAddWithoutValidation("Prefer", prefer);
 
